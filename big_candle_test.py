@@ -19,6 +19,7 @@ import pandas as pd
 
 import big_candle as bc
 import config
+config.INDIAN_RULES_ONLY = False   # drives the strategies and default systems INDIAN_RULES_ONLY switched off (4 Nov 2026)
 import signal_engine as se
 import tickets
 

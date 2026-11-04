@@ -3,6 +3,7 @@ is marked. Runs the real TicketBook against a pinned clock and a temp log."""
 import csv, datetime as dt, os, sys, tempfile, types
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config, tickets, trade_log
+config.INDIAN_RULES_ONLY = False   # drives the strategies and default systems INDIAN_RULES_ONLY switched off (4 Nov 2026)
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 BASE = dt.datetime(2026, 9, 8, 11, 0, 0, tzinfo=IST)          # a Tuesday, mid-session

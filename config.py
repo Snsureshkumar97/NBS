@@ -615,6 +615,15 @@ DAILY_LOSS_LIMIT_OFF = ("nse_index",)
 # the rule tickets: every AI entry question is a model call billed to the user's key, so it stays out until asked for.
 AI_DESK_SKIP = ("MIDCPNIFTY",)
 
+# ONLY THE RULES ON THE INDIAN INDICES (the user, 4 Nov 2026: "just remove all the strategies in indian market and keep
+# our current rule"). True: every Indian index runs the tool's own rules at the nearest expiry - no Trend Rider, TradingView
+# rating, Camarilla or big candle tickets, no far expiry, no levels check - and none of them is offered in Trade settings.
+# An account's saved choices for them are ignored, not erased. The vote rule and trades a day stay the account's. The
+# strategy files stay because the studies import them; crypto is untouched. False puts all of it back. For the record,
+# what the user was told first: honest_retest.py (six years, per lot, to 15 Aug 2025 / held out, the nearest expiry) has
+# the rules at -696,430 / -188,741, and the rating with the levels + the big candle at +182,678 / +140,522.
+INDIAN_RULES_ONLY = True
+
 # Which SYSTEM trades each Indian index (the user, 7 Oct 2026: "so apply for which index best apply for that"). "rules"
 # = the tool's own engine; "trend_rider" = trend_rider.py, the pasted Structural Trend Rider. Chosen per index on the
 # Dashboard (TicketBook.system_for); these are the starting choices, from mix_study.py's per-index 3-year results
@@ -1525,7 +1534,9 @@ RULES_EXIT = "steps"
 # step does. Only the Indian rules' tickets - what that evidence covers - and the Trend Rider's when it runs the rules'
 # exit (TREND_RIDER_EXIT, measured that way in trend_rider_rules_stop_study.py); not its near-target ladder, not the AI
 # desk's (never measured this way), not Exness CFDs (their exits were studied on real ticks) - those step on the touch.
-STEP_STOP_AT_CANDLE_CLOSE = 15
+# BACK TO THE TOUCH, 4 Nov 2026 (the user: "as soon as the target hits the target 1 stop loss will change to target 1 as
+# before we had it"), knowing the 13 Oct finding above: the stop can close the trade seconds after T1 is touched.
+STEP_STOP_AT_CANDLE_CLOSE = 0
 
 # ---------------------------------------------------------------------------
 # Kite Connect credentials (only needed if --mode kite)

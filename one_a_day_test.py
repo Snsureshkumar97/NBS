@@ -12,6 +12,7 @@ import types
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import config
+config.INDIAN_RULES_ONLY = False   # drives the strategies and default systems INDIAN_RULES_ONLY switched off (4 Nov 2026)
 import tickets
 import trade_log
 

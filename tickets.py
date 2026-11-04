@@ -358,6 +358,10 @@ class TicketBook:
         choices = config.lot_choices(self.market)
         return min(choices, key=lambda c: abs(c - self._from_contracts(float(lots), choices)))
 
+    def rules_only(self):
+        """config.INDIAN_RULES_ONLY on an Indian book: the rules alone, and no strategy choices offered or honoured."""
+        return self.market == "nse_index" and bool(_cfg("INDIAN_RULES_ONLY", False))
+
     def system_for(self, index):
         """Which system trades this instrument: the user's choice, else config.SYSTEM_DEFAULTS, else the tool's own
         rules. Indian indices only - every other market trades on its own rules."""
@@ -366,6 +370,8 @@ class TicketBook:
             if index in (_cfg("CRYPTO_SYSTEMS", {}) or {}):
                 v = self.systems_by.get(index)
                 return v if system_allowed(v, index) else config.crypto_default_system(index)
+            return "rules"
+        if self.rules_only():
             return "rules"
         v = self.systems_by.get(index)
         if not system_allowed(v, index):
@@ -386,6 +392,8 @@ class TicketBook:
         account's choice, else config.BIG_CANDLE_DEFAULT. None off the Indian market."""
         if self.market != "nse_index":
             return None
+        if self.rules_only():
+            return "off"
         v = self.bigc_by.get(index)
         return v if v in _cfg("BIG_CANDLE_CHOICES", ()) else _cfg("BIG_CANDLE_DEFAULT", "off")
 
@@ -394,6 +402,8 @@ class TicketBook:
         account's choice, else config.EXPIRY_DEFAULT. None off the Indian market."""
         if self.market != "nse_index":
             return None
+        if self.rules_only():
+            return "nearest"
         v = self.expiry_by.get(index)
         return v if v in _cfg("EXPIRY_CHOICES", ()) else _cfg("EXPIRY_DEFAULT", "nearest")
 
@@ -410,6 +420,8 @@ class TicketBook:
         account's choice, else config.LEVELS_DEFAULT. None off the Indian market."""
         if self.market != "nse_index":
             return None
+        if self.rules_only():
+            return "off"
         v = self.levels_by.get(index)
         return v if v in _cfg("LEVELS_CHOICES", ()) else _cfg("LEVELS_DEFAULT", "off")
 
@@ -426,7 +438,7 @@ class TicketBook:
         crypto = (_cfg("CRYPTO_SYSTEMS", {}) or {}).get(index)
         if crypto is not None:
             return list(crypto)
-        if self.market != "nse_index":
+        if self.market != "nse_index" or self.rules_only():
             return []
         return [s for s in _cfg("SYSTEMS", ("rules",)) if system_allowed(s, index)]
 
@@ -610,8 +622,8 @@ class TicketBook:
                     self.lots = self._snap_lots(lots)
                     self.lots_by = {}
                 self._save_settings()
-            if system is not None and (self.market == "nse_index"
-                                       or system_index in (_cfg("CRYPTO_SYSTEMS", {}) or {})):
+            if system is not None and not self.rules_only() and (self.market == "nse_index"
+                                                                 or system_index in (_cfg("CRYPTO_SYSTEMS", {}) or {})):
                 # One index's system; an unknown index or system changes nothing. A ticket already open keeps the exit
                 # it was opened with.
                 if system_index in config.instruments_in(self.market) and system_allowed(system, system_index):
@@ -622,16 +634,16 @@ class TicketBook:
                 if votes_index in config.instruments_in(self.market) and votes in _cfg("VOTES_RULE_CHOICES", ()):
                     self.votes_by[votes_index] = votes
                     self._save_settings()
-            if bigc is not None and self.market == "nse_index":
+            if bigc is not None and self.market == "nse_index" and not self.rules_only():
                 if bigc_index in config.instruments_in(self.market) and bigc in _cfg("BIG_CANDLE_CHOICES", ()):
                     self.bigc_by[bigc_index] = bigc
                     self._save_settings()
-            if expiry is not None and self.market == "nse_index":
+            if expiry is not None and self.market == "nse_index" and not self.rules_only():
                 # One index's expiry; an open ticket keeps the contract it bought.
                 if expiry_index in config.instruments_in(self.market) and expiry in _cfg("EXPIRY_CHOICES", ()):
                     self.expiry_by[expiry_index] = expiry
                     self._save_settings()
-            if levels is not None and self.market == "nse_index":
+            if levels is not None and self.market == "nse_index" and not self.rules_only():
                 if levels_index in config.instruments_in(self.market) and levels in _cfg("LEVELS_CHOICES", ()):
                     self.levels_by[levels_index] = levels
                     self._save_settings()
@@ -2349,21 +2361,25 @@ class TicketBook:
                 "votes_choices": list(_cfg("VOTES_RULE_CHOICES", ())) if self.market == "nse_index" else [],
                 "bigc_by": ({k: self.big_candle_for(k) for k in config.instruments_in(self.market)}
                             if self.market == "nse_index" else {}),
-                "bigc_choices": list(_cfg("BIG_CANDLE_CHOICES", ())) if self.market == "nse_index" else [],
+                "bigc_choices": (list(_cfg("BIG_CANDLE_CHOICES", ()))
+                                 if self.market == "nse_index" and not self.rules_only() else []),
                 "expiry_by": ({k: self.expiry_for(k) for k in config.instruments_in(self.market)}
                               if self.market == "nse_index" else {}),
-                "expiry_choices": list(_cfg("EXPIRY_CHOICES", ())) if self.market == "nse_index" else [],
+                "expiry_choices": (list(_cfg("EXPIRY_CHOICES", ()))
+                                   if self.market == "nse_index" and not self.rules_only() else []),
                 "far_expiry_days": _cfg("FAR_EXPIRY_DAYS", 14),
                 "levels_by": ({k: self.levels_for(k) for k in config.instruments_in(self.market)}
                               if self.market == "nse_index" else {}),
-                "levels_choices": list(_cfg("LEVELS_CHOICES", ())) if self.market == "nse_index" else [],
+                "levels_choices": (list(_cfg("LEVELS_CHOICES", ()))
+                                   if self.market == "nse_index" and not self.rules_only() else []),
                 "levels_room_r": _cfg("LEVELS_ROOM_R", 1.5),
                 "day_trades_by": ({k: self.day_trades_for(k) for k in config.instruments_in(self.market)}
                                   if self.market == "nse_index" else {}),
                 "day_trades_choices": list(_cfg("DAY_TRADES_CHOICES", ())) if self.market == "nse_index" else [],
                 "systems_by": {k: self.system_for(k) for k in config.instruments_in(self.market)
                                if self.market == "nse_index" or k in (_cfg("CRYPTO_SYSTEMS", {}) or {})},
-                "system_choices": (list(_cfg("SYSTEMS", ("rules",))) if self.market == "nse_index" else
+                "system_choices": ([] if self.rules_only() else
+                                   list(_cfg("SYSTEMS", ("rules",))) if self.market == "nse_index" else
                                    list(dict.fromkeys(s for k in config.instruments_in(self.market)
                                                       for s in self.system_choices_for(k)))),
                 # each index's own (the TradingView rating is offered on Nifty and Bank Nifty only; crypto its own)

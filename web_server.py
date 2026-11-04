@@ -6432,16 +6432,16 @@ button.mgroup:hover{color:var(--ink-2)}
   <div class="card tsetcard" data-panel="tset" id="tsetcard">
    <p class="eyebrow" role="heading" aria-level="2">Trade settings &middot; per index</p>
    <div class="kdlots" id="kdlots"></div>
-   <div class="gnote">Lots and system apply to the next ticket on that index; an open one keeps what it opened with.
+   <div class="gnote">What you set here applies to the next ticket on that index; an open one keeps what it opened with.
     Live orders can be switched here, on the Signal page (one index) or on Positions (all at once) - each asks
     first, because it places real orders. Votes: "All must agree" needs Trend, MACD, RSI and VWAP all the trade's way,
     and PCR too when it votes (neutral or missing, it is shown, not required) - fewer trades; "3 of 5 (tested)" is the
     rule the 3-year results measure; it applies while the index runs Current rules.
-    Big candle (off unless you turn it on): the day's first 15-minute candle with a body of at least 1.5 x the normal
+    <span id="bigcnote">Big candle (off unless you turn it on): the day's first 15-minute candle with a body of at least 1.5 x the normal
     candle (ATR) that closes at a new day high (a call) or low (a put), 09:45-14:30, one a day; stop at the candle's
     other end, one target at twice the risk. It becomes one of the index's own tickets when nothing else is open - so
     REAL orders when that index's live orders are on - and while it is open the system's next entry waits. Over six years
-    it added profit to the rules on Nifty, Bank Nifty and Sensex, with a deeper worst losing stretch lately.</div>
+    it added profit to the rules on Nifty, Bank Nifty and Sensex, with a deeper worst losing stretch lately.</span></div>
   </div>
  </section>
 
@@ -6794,6 +6794,7 @@ function lotsDash(s){
   const VOTESNAME = {all: "All must agree", tested: "3 of 5 (tested)"};
   // The big candle, per index (26 Oct 2026; big_candle.py) - one of the index's own tickets, off by default.
   const bigcBy = sess.bigc_by || {}, bigcChoices = sess.bigc_choices || [], bigcOn = bigcChoices.length > 0;
+  { const bn = $("bigcnote"); if(bn) bn.hidden = !bigcOn; }
   const BIGCNAME = {off: "Off", on: "On"};
   // Which expiry a ticket buys, per index (28 Oct 2026; config.EXPIRY_CHOICES) - the nearest, or the first at least
   // far_expiry_days out (expiry_study.py), paper only.
@@ -6896,7 +6897,7 @@ function lotsDash(s){
           if(LAST) LAST.session = Object.assign(LAST.session || {}, j.session);
           ds.value = got;
           if(msg) msg.textContent = got === "one"
-            ? `${k}: one ticket a day - once today's is taken (any system, the big candle too) the next waits for tomorrow.`
+            ? `${k}: one ticket a day - once today's is taken the next waits for tomorrow.`
             : `${k}: no daily cap of its own.`;
           if(LAST) render(LAST);
         }catch(err){

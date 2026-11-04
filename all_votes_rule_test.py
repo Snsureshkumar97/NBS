@@ -11,6 +11,7 @@ os.environ["TRADING_TOOL_HOME"] = tempfile.mkdtemp()
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import config
+config.INDIAN_RULES_ONLY = False   # drives the strategies and default systems INDIAN_RULES_ONLY switched off (4 Nov 2026)
 import tickets
 
 fails = []

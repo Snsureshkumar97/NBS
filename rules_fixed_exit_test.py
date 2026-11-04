@@ -13,6 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import config
+config.INDIAN_RULES_ONLY = False   # drives the strategies and default systems INDIAN_RULES_ONLY switched off (4 Nov 2026)
 import tickets
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
@@ -109,8 +110,8 @@ for name, kw in (("opened before the switch (no field)", {"plan": None}),
 b = book()
 b.books["SENSEX"].trade = mk(None)
 b.tick_price("SENSEX", 106.0)
-check("...and on the live path an old ticket's T1 step waits for the candle as before",
-      [p["rung"] for p in (b.books["SENSEX"].trade.get("stop_pending") or [])] == ["T1"])
+check("...and on the live path an old ticket's T1 step moves its stop (on the touch since 4 Nov 2026)",
+      b.books["SENSEX"].trade.get("stepped") == ["T1"], b.books["SENSEX"].trade.get("stepped"))
 check("a fixed rules ticket: rules_exit() is False", tickets.rules_exit(mk()) is False)
 
 print("6. THE TRADINGVIEW RATING ON ALL FOUR")

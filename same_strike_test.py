@@ -38,6 +38,7 @@ import pandas as pd
 
 import ai_desk as ad
 import config
+config.INDIAN_RULES_ONLY = False   # drives the strategies and default systems INDIAN_RULES_ONLY switched off (4 Nov 2026)
 import feeds
 import signal_engine as SE
 import tickets

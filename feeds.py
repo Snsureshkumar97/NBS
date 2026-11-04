@@ -2878,7 +2878,8 @@ class Feed:
         try:
             import big_candle
             snap["big_candle"] = (big_candle.summary(self.bc_readings, self.tickets)
-                                  if self.market == "nse_index" and self.tickets.path else None)
+                                  if self.market == "nse_index" and self.tickets.path
+                                  and not self.tickets.rules_only() else None)
         except Exception:
             snap["big_candle"] = None
         # Each of the session's recently closed tickets says whether it was a real order.

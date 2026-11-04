@@ -21,6 +21,7 @@ import numpy as np
 import pandas as pd
 
 import config
+config.INDIAN_RULES_ONLY = False   # drives the strategies and default systems INDIAN_RULES_ONLY switched off (4 Nov 2026)
 import pasted_combos_study as pc
 import signal_engine as se
 import tickets

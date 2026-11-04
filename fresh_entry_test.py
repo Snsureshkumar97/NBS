@@ -12,6 +12,7 @@ import copy, datetime as dt, math, os, sys, tempfile, types
 os.environ["TRADING_TOOL_HOME"] = tempfile.mkdtemp()
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config, feeds, signal_engine as se, tickets, trade_log
+config.INDIAN_RULES_ONLY = False   # drives the strategies and default systems INDIAN_RULES_ONLY switched off (4 Nov 2026)
 
 fails = []
 def check(name, cond, extra=""):

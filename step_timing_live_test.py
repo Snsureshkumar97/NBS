@@ -45,7 +45,8 @@ def mk(entry=90.0, targets=(105.0, 114.0, 120.0), stop=70.0, exit_at="T3", optio
 saved = config.STEP_STOP_AT_CANDLE_CLOSE
 was_trail = config.TRAIL_AFTER_T1_SUPERTREND
 config.STEP_STOP_AT_CANDLE_CLOSE = 15
-check("the setting as it ships: the step waits for the 15-minute candle", saved == 15, saved)
+check("the setting as it ships since 4 Nov 2026: on the touch (the user: \"as soon as the target hits\"); waiting for the "
+      "candle is tested below, should it come back", saved == 0, saved)
 
 print("1. T1 TOUCHED AT 10:07: THE STOP STAYS WHERE IT WAS UNTIL THAT CANDLE CLOSES (10:15)")
 at(10, 7)
