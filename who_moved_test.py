@@ -171,11 +171,10 @@ check("readable pills: a pill and its text are styled apart, a left pill is outl
       and src.index(".ocl .ocl-who.out{") > src.index(".ocl .ocl-who.put{") and ".ocl .ocl-whot.call{fill:var(--down)}" in src)
 
 print("4. ON THE PAGE")
-check("the Signal box: the lean bar over the drawing, who moved in words under it",
-      '<div class="rr-h" data-h></div><div data-l></div><div class="sl-draw" data-d></div><div data-w></div>' in src
-      and "set(lb, x.lean + x.key);" in src and '<p class="se-say se-who">' in src and "ladderSpot(d), r && r.buildup);" in src)
-check("the Option chain tab too", "x.lean + x.key + x.svg" in src and "ladderSpot(d), (((LAST && LAST.indices) || {})[d.index] || {}).buildup);" in src)
-check("named for both now", src.count("Buyers and sellers around the price") == 2 and "Sellers above &middot; support below${tr" not in src)
+check("not on the Signal page any more (the user, 2 Dec 2026: \"remove option chain design from signal tab\")",
+      'class="sl-draw"' not in src and "function sigSellers" not in src)
+check("the Option chain tab: the lean bar, the drawing, the words", "x.lean + x.key + x.svg" in src and "ladderSpot(d), (((LAST && LAST.indices) || {})[d.index] || {}).buildup);" in src)
+check("named on the Option chain tab", src.count("Buyers and sellers around the price") == 1 and "Sellers above &middot; support below${tr" not in src)
 check("the note explains the pills", "Pills: who changed their positions at that strike in the last 15 minutes" in src)
 
 print()

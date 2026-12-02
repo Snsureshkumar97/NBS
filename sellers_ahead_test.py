@@ -77,9 +77,7 @@ chain = src[src.index('<section class="pane" data-pane="chain">'):src.index("</s
 check("off the Dashboard since 21 Oct 2026 (\"remove the thing that show in the dash board\"), on the Option chain tab",
       'id="kdsellers"' not in home and "function sellersDash(" not in src and 'id="ocsellers"' in chain
       and "try{ ocSellersDraw(d); }catch(e){}" in src)
-check("the Signal page has its own box for them, drawn for every system (not inside room to run): the drawing beside the "
-      "trade since 22 Oct 2026, the short table until the chain comes",
-      'id="sigsellers"' in src and "  roomRun(r);\n  sigSellers(r);" in src and "set(wd, sellersRows(se));" in src)
+check("the Signal page no longer draws the option chain (the user, 2 Dec 2026: \"remove option chain design from signal tab\"); the Option chain tab still does", 'id="sigsellers"' not in src and "function sigSellers" not in src and "SIGCHAIN" not in src and "function ocSellersDraw(d)" in src)
 check("the public reading carries them", '"sellers": rec.get("sellers"),' in open(os.path.join(os.path.dirname(
       os.path.abspath(__file__)), "feeds.py")).read())
 

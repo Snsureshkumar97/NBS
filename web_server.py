@@ -3692,7 +3692,7 @@ header{position:sticky;top:0;z-index:20;background:rgba(10,13,20,.80);
 .kdlots .kdl-msg{display:block;margin-top:6px}
 /* sellers above / support below (21 Oct 2026) - the Signal room box and the Dashboard */
 .se-rows{margin-top:6px;display:flex;flex-direction:column;gap:6px}
-#sigsellers:empty,#sigcpr:empty{display:none}
+#sigcpr:empty{display:none}
 .se-r{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;font-size:13px}
 .se-l{flex-basis:100%;font-size:12px;color:var(--ink-3)}
 .se-oi{color:var(--ink-2)}
@@ -3735,7 +3735,7 @@ header{position:sticky;top:0;z-index:20;background:rgba(10,13,20,.80);
 /* the option chain's sellers / support ladder (21 Oct 2026) */
 .ocse{margin:10px 0 14px;padding:12px 14px;border:1px solid var(--bd);border-radius:10px;background:var(--surface)}
 .ocse-h{font-size:15px;font-weight:600;color:var(--ink);margin-bottom:6px}
-.ocse svg.ocl,.sl-draw svg.ocl{display:block;max-width:100%;height:auto}
+.ocse svg.ocl{display:block;max-width:100%;height:auto}
 .ocl .ocl-h{font-size:12px;fill:var(--ink-3)}
 .ocl .ocl-k{font-size:12px;fill:var(--ink-2);font-variant-numeric:tabular-nums}
 .ocl .ocl-k.on{fill:var(--ink);font-weight:700}
@@ -3790,17 +3790,6 @@ header{position:sticky;top:0;z-index:20;background:rgba(10,13,20,.80);
 .bu-key .bu-kp.out{border-style:dashed;background:transparent;font-weight:500}
 .bu-key .bu-kc{grid-column:1 / -1;color:var(--ink-3)}
 .se-say.se-trade{color:var(--ink)}
-/* beside the trade on the Signal page: the ladder of targets on the left, the drawing on the right - when the card itself
-   is wide enough for both (the targets ladder needs ~330px; at 1024px wide the card is not), one under the other
-   otherwise and on a phone */
-.sl-draw{margin-top:6px}
-.sl-about{margin-top:6px}
-#sigcard{container:sigcard / inline-size}
-@container sigcard (min-width:720px){
-  #sigcard:not([data-state="blank"]) .sigtrade:has(> #sigsellers:not(:empty)){display:grid;
-    grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:28px;align-items:start}
-  .sigtrade > #sigsellers{margin-top:12px}
-}
 table.chain td.k .kmark{display:block;font-size:12px;font-weight:700;line-height:1.1}
 table.chain td.k .kmark.sell{color:var(--down)}
 table.chain td.k .kmark.supp{color:var(--up)}
@@ -5177,7 +5166,7 @@ button.mgroup:hover{color:var(--ink-2)}
 :root[data-look="kite"] .notice.stale b{color:var(--warn-strong)}
 /* 10. no data yet: one quiet line, not a headline over empty rows */
 :root[data-look="kite"] #sigcard[data-state="blank"] #bias{font-size:18px;font-weight:500}
-:root[data-look="kite"] #sigcard[data-state="blank"] :is(#gauges,#room,#sigsellers,#sigcpr,#sigmovers,#risk,#gnote,#tiles,#lswitch,#ftbox){display:none}
+:root[data-look="kite"] #sigcard[data-state="blank"] :is(#gauges,#room,#sigcpr,#sigmovers,#risk,#gnote,#tiles,#lswitch,#ftbox){display:none}
 /* 4. the live-orders control is a switch, with its state in colour */
 :root[data-look="kite"] #tlive,:root[data-look="kite"] #ailive{position:relative;padding-left:50px;font-weight:600}
 :root[data-look="kite"] #tlive::before,:root[data-look="kite"] #ailive::before{content:"";position:absolute;left:12px;top:50%;
@@ -5931,7 +5920,6 @@ button.mgroup:hover{color:var(--ink-2)}
   </details>
   <div class="rrcard" id="rr"></div>
   </div>
-  <div class="room sigladder" id="sigsellers"></div>
   </div>
   <div class="risk" id="risk">
   <div class="riskline" id="riskline"></div>
@@ -9013,73 +9001,11 @@ function sigCpr(r){
   if(el.innerHTML !== h) el.innerHTML = h;
 }
 
-// The option chain's drawing, beside the trade on the Signal page (the user, 22 Oct 2026: "can we add beside the trade
-// ... when the tool enters the trade can the diagram show that particular strike and explain how much it needs to
-// cross"). Its chain is the one the Option chain tab reads - a memory read on the server - fetched every 20 seconds while
-// the Signal page shows an index with sellers; until it comes (or if it cannot), the levels as a short table. The note on
-// what the bars mean sits in a fold that a redraw does not close.
-let SIGCHAIN = {for: null, at: 0, got: 0, d: null}, SIGCHAIN_BUSY = false;
-// A chain fetch that fails or comes back empty used to replace the last good one, and the Signal tab's drawing (about
-// 1,100px on a phone) vanished until the next fetch 20 seconds later - the page shrank under the reader and threw them
-// up it (30 Oct 2026). A miss now keeps the last good chain of the same index for CHAIN_HOLD_MS; the price line on the
-// drawing follows the live index price meanwhile (ladderSpot). The same goes for the sellers and the CPR, which a
-// reading can come without for a moment (LIVE_HOLD_MS).
-const CHAIN_HOLD_MS = 90000, LIVE_HOLD_MS = 20000;
-function sigChainKeep(want, d){
-  const good = !!(d && d.rows && d.rows.length && d.spot != null);
-  const had = SIGCHAIN.for === want && SIGCHAIN.d && SIGCHAIN.d.rows && SIGCHAIN.d.rows.length;
-  if(good || !had || Date.now() - (SIGCHAIN.got || 0) > CHAIN_HOLD_MS)
-    SIGCHAIN = {for: want, at: Date.now(), got: good ? Date.now() : 0, d};
-  else SIGCHAIN.at = Date.now();             // a miss: keep the last good one, ask again in 20 s
-}
-async function sigChainFetch(){
-  if(SIGCHAIN_BUSY) return;
-  const want = CUR;
-  SIGCHAIN_BUSY = true;
-  try{
-    sigChainKeep(want, await (await fetchWithin("/api/chain?index=" + encodeURIComponent(want), 15000)).json());
-  }catch(e){ sigChainKeep(want, null); }
-  finally{ SIGCHAIN_BUSY = false; }
-  if(want === CUR && LAST) sigSellers((LAST.indices || {})[CUR]);
-}
-function sigSellers(r){
-  const el = $("sigsellers");
-  if(!el) return;
-  const se = r && r.sellers;
-  if(!se || (!se.call && !se.put)){
-    if(el._sk && el._for === CUR && Date.now() - (el._at || 0) < LIVE_HOLD_MS) return;   // a moment without them
-    if(el._sk){ el._sk = false; el.innerHTML = ""; }
-    return;
-  }
-  el._for = CUR; el._at = Date.now();
-  if(TAB === "signal" && (SIGCHAIN.for !== CUR || Date.now() - SIGCHAIN.at > 20000)) sigChainFetch();
-  if(!el._sk){
-    el.innerHTML = `<div class="rr-h" data-h></div><div data-l></div><div class="sl-draw" data-d></div><div data-w></div>`
-      + `<details class="about sl-about"><summary>What the drawing shows</summary><p class="ocse-n" data-n></p></details>`;
-    el._sk = true;
-  }
-  const d = SIGCHAIN.for === CUR ? SIGCHAIN.d : null;
-  const tr = ladderTrade(((LAST && LAST.tickets) || {})[CUR], CUR);
-  const hd = el.querySelector("[data-h]"), dr = el.querySelector("[data-d]"), wd = el.querySelector("[data-w]");
-  const set = (x, h) => { if(x._h !== h){ x._h = h; x.innerHTML = h; } };
-  set(hd, `Buyers and sellers around the price${tr ? ` &middot; <span class="ocse-tr">your ${num(tr.strike, 0)} ${tr.type} ringed</span>` : ""}`);
-  set(el.querySelector("[data-n]"), `${ladderNote(se)} The ringed strike is the one this trade holds; the green line is its `
-    + `target, the red line its stop, both in index points. Shown to read - the tool does not change a trade because of it.`);
-  const lb = el.querySelector("[data-l]");
-  if(!d || !d.rows || !d.rows.length || d.spot == null){
-    ladderInto(dr, "", null);
-    set(lb, "");
-    set(wd, sellersRows(se));
-    return;
-  }
-  const w = Math.round(ladderWidth(dr));
-  dr._w = w;
-  const x = ladderDraw(d, se, tr, w > 0 ? w : 680, ladderSpot(d), r && r.buildup);
-  ladderInto(dr, x.svg, () => sigSellers((LAST && LAST.indices || {})[CUR]));
-  set(lb, x.lean + x.key);
-  set(wd, (x.tsay ? `<p class="se-say se-trade">${esc(x.tsay)}</p>` : "") + (x.bsay ? `<p class="se-say se-who">${esc(x.bsay)}</p>` : "")
-    + (x.say ? `<p class="se-say">${esc(x.say)}</p>` : ""));
-}
+// The option chain's drawing sat beside the trade on the Signal page from 22 Oct 2026 until the user, 2 Dec 2026: "remove
+// option chain design from signal tab". It stays on the Option chain tab (ocSellersDraw). A reading without its CPR for a
+// moment keeps the last one for LIVE_HOLD_MS (sigCpr; 30 Oct 2026: the page shrank under a phone reader and threw them
+// up it).
+const LIVE_HOLD_MS = 20000;
 
 function roomRun(r){
   const el = $("room");
@@ -10157,7 +10083,6 @@ function render(s){
   const w=(s.why||{})[CUR];
   gauges(r, w);
   roomRun(r);
-  sigSellers(r);
   try{ if(TAB === "chain" && OC_LAST && OC_LAST.index === CUR) ocSellersDraw(OC_LAST); }catch(e){}   // its price line, live
   sigCpr(r);
   try{ xrayAll(s); }catch(e){}
@@ -10731,7 +10656,6 @@ async function chainFetch(force){
                                  {cache:"no-store"})).json();
     if(want !== CUR) return;                  // the index changed while it loaded
     CHAIN_LIVE = !!(d && d.live);
-    sigChainKeep(want, d);                    // the Signal page's drawing reads the same chain
     chainDraw(d);
   }catch(e){}
   finally{ CHAIN_BUSY = false; }
@@ -10741,10 +10665,8 @@ async function chainFetch(force){
 // some drawing"). A ladder of the strikes around the price: calls written to the left in red (their sellers lose if the
 // market rises past the strike, so they defend it), puts written to the right in green (support), the price as a line,
 // and the levels feeds._sellers_ahead picks - the two heaviest each way - named with what was added in ~15 minutes.
-// The same drawing sits beside the trade on the Signal page (22 Oct 2026: "can we add beside the trade ... when the tool
-// enters the trade can the diagram show that particular strike and explain how much it needs to cross"): with a ticket
-// open on that index, its strike is ringed, its target and stop are lines, and the words say how far the target still
-// is and which sellers stand in the way. Built at the box's own width, so its 12px text stays 12px on a phone. Display
+// With a ticket open on that index, its strike is ringed, its target and stop are lines, and the words say how far the
+// target still is and which sellers stand in the way (22 Oct 2026; on the Signal page too until 2 Dec 2026). Built at the box's own width, so its 12px text stays 12px on a phone. Display
 // only: nothing here changes a trade.
 const LADDER_EXIT = {T1: 0, T2: 1, T3: 2};
 function ladderTrade(tk, index){

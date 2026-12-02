@@ -177,7 +177,7 @@ check("never wider than 760", 'width="760" height=' in svg.get("wide", ""))
 fr = svg.get("far", "")
 check("a target beyond the strikes shown: its line pinned to the edge, dotted, with an arrow", 'class="ocl-tl tgt off"' in fr and "target 23,900 ↑" in fr, fr[-400:])
 check("12px text everywhere: the drawing is not scaled (its width is set, the box only caps it)",
-      ".ocse svg.ocl,.sl-draw svg.ocl{display:block;max-width:100%;height:auto}" in src and "width:100%;max-width:760px" not in src)
+      ".ocse svg.ocl{display:block;max-width:100%;height:auto}" in src and "width:100%;max-width:760px" not in src)
 
 print("5. THE PRICE LINE FOLLOWS THE LIVE PRICE (\"does it also move as the index price change ... like a ladder\")")
 fn = src[src.index("function ladderSpot(d){"):src.index("let OC_LAST = null;")]
@@ -198,8 +198,8 @@ except Exception:
     o3 = {}
 check("the live index price when the page has one, the chain's own otherwise",
       o3 == {"none": 23112, "live": 23161.5, "other": 76000, "nolive": 23112}, o3)
-check("both drawings use it; the Signal one is redrawn by every price update (render), the Option chain's too",
-      src.count("ladderDraw(d, se, tr, w > 0 ? w : 680, ladderSpot(d), ") == 2 and "  sigSellers(r);\n  try{ if(TAB === \"chain\" && OC_LAST && OC_LAST.index === CUR) ocSellersDraw(OC_LAST); }catch(e){}" in src
+check("the Option chain tab's drawing uses it, redrawn by every price update (render)",
+      src.count("ladderDraw(d, se, tr, w > 0 ? w : 680, ladderSpot(d), ") == 1 and "  try{ if(TAB === \"chain\" && OC_LAST && OC_LAST.index === CUR) ocSellersDraw(OC_LAST); }catch(e){}" in src
       and "if(changed) render(LAST);" in src)
 
 mv = o.get("moving", [])
@@ -213,21 +213,9 @@ check("and the words follow the live price", mv and "another 200 points" in mv[0
 print("6. ON THE PAGE")
 sig = src[src.index('<section class="pane" data-pane="signal">'):src.index("</section>", src.index('data-pane="signal">'))]
 st = sig.index('<div class="sigtrade" id="sigtrade">')
-order = [sig.index(x, st) for x in ('id="ladder"', 'id="ladabout"', 'id="rr"', 'id="sigsellers"')]
-check("beside the trade: the targets ladder, its notes and the risk card on the left, the drawing on the right",
-      order == sorted(order) and sig.count('id="sigsellers"') == 1 and order[-1] < sig.index('id="risk"'))
-check("side by side when the card is wide enough for both, one under the other otherwise and on a phone",
-      '@container sigcard (min-width:720px){\n  #sigcard:not([data-state="blank"]) .sigtrade:has(> #sigsellers:not(:empty)){display:grid;' in src
-      and "#sigcard{container:sigcard / inline-size}" in src
-      and ':root[data-look="kite"] #sigtrade{order:10}' in src)
-check("the Signal page reads the same chain as the Option chain tab, every 20 seconds while it shows",
-      "sigChainKeep(want, d);                    // the Signal page's drawing reads the same chain" in src
-      and 'TAB === "signal" && (SIGCHAIN.for !== CUR || Date.now() - SIGCHAIN.at > 20000)' in src)
-check("until the chain comes: the levels as the short table", "set(wd, sellersRows(se));" in src)
-check("the header names the ringed strike, the note says what the lines are",
-      "your ${num(tr.strike, 0)} ${tr.type} ringed" in src and "The ringed strike is the one this trade holds; the green line is its" in src)
-check("the note sits in a fold a redraw does not close (only the drawing and the words are redrawn)",
-      '<details class="about sl-about"><summary>What the drawing shows</summary>' in src and "const set = (x, h) => { if(x._h !== h)" in src)
+order = [sig.index(x, st) for x in ('id="ladder"', 'id="ladabout"', 'id="rr"')]
+check("beside the trade: the targets ladder, its notes and the risk card", order == sorted(order) and order[-1] < sig.index('id="risk"'))
+check("the Signal page no longer draws the option chain (the user, 2 Dec 2026: \"remove option chain design from signal tab\"); the Option chain tab still does", 'id="sigsellers"' not in src and "function sigSellers" not in src and "SIGCHAIN" not in src and "function ocSellersDraw(d)" in src)
 check("redrawn when the box changes width (a phone turned)", "new ResizeObserver(" in src and "el._redraw()" in src)
 check("the Option chain tab's drawing marks the trade too", "const tr = ladderTrade(((LAST && LAST.tickets) || {})[d.index], d.index);" in src)
 

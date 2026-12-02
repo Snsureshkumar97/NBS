@@ -3,14 +3,16 @@
 soon as i go in signal section after some time i just go down it just start to reload so i coundt do anything").
 
 A real browser (Playwright's Chromium, 390x844, touch) against the real page, served by web_server.py from a throwaway
-home with a throwaway account; /api/state, /api/tick and /api/chain answered here, each a second late, from
-phone_signal_fixture.json plus a chain and its sellers built by feeds._sellers_ahead. Then the connection goes bad:
-for a few seconds a chain fetch comes back empty and the readings come without their sellers and CPR.
-  - the chain drawing (about 1,100px on a phone) and the CPR stay on screen through the gap and the page does not shrink
-    under the reader; they clear only once the data has really been gone for longer than the hold
+home with a throwaway account; /api/state and /api/tick answered here, each a second late, from
+phone_signal_fixture.json with sellers built by feeds._sellers_ahead and a CPR. Then the connection goes bad: for a few
+seconds the readings come without their sellers and CPR.
+  - the CPR stays on screen through the gap and the page does not shrink under the reader; it clears only once the data
+    has really been gone for longer than the hold
+  - the option chain's drawing is no longer on the Signal tab (the user, 2 Dec 2026: "remove option chain design from
+    signal tab"), and the Signal tab no longer fetches the chain for it
   - each poll waits for its last answer: never two price or state requests in flight at once (they piled up)
   - no pull-to-refresh: a swipe down at the top no longer reloads the page
-The holds are shortened for the test (the page's CHAIN_HOLD_MS / LIVE_HOLD_MS and its 20 s chain refetch rewritten).
+The hold is shortened for the test (the page's LIVE_HOLD_MS rewritten).
 Run with an interpreter that has Playwright (/usr/local/bin/python3 here). No network.
 """
 import asyncio
@@ -53,8 +55,7 @@ ROWS = [{"strike": s["strike"], "ce": {"oi": s["call_oi"], "ltp": 100.0}, "pe": 
         for s in sorted(CHAIN["strikes"], key=lambda s: s["strike"])]
 CPR = {"bc": ATM - 40, "tc": ATM + 30, "pivot": ATM - 5, "kind": "normal", "width": 70, "avg_width": 75,
        "where": "inside", "for": "today"}
-REWRITE = [("const CHAIN_HOLD_MS = 90000, LIVE_HOLD_MS = 20000;", "const CHAIN_HOLD_MS = 8000, LIVE_HOLD_MS = 5000;"),
-           ("Date.now() - SIGCHAIN.at > 20000", "Date.now() - SIGCHAIN.at > 1500")]
+REWRITE = [("const LIVE_HOLD_MS = 20000;", "const LIVE_HOLD_MS = 5000;")]
 DELAY = 1.0
 
 
@@ -80,6 +81,7 @@ async def main():
     base = f"http://127.0.0.1:{port}"
     mode = {"live": True, "chain": True}
     flight = {"/api/tick": [0, 0], "/api/state": [0, 0]}          # now, most
+    chain_asks = [0]
     errors, rewrote = [], []
     try:
         for _ in range(120):
@@ -134,6 +136,7 @@ async def main():
                 return t
 
             async def chain(route):
+                chain_asks[0] += 1
                 body = {"index": "NIFTY", "spot": SPOT, "rows": ROWS} if mode["chain"] \
                     else {"index": "NIFTY", "rows": [], "error": "no chain right now"}
                 await route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
@@ -144,24 +147,26 @@ async def main():
             await page.route("**/api/chain*", chain)
             await page.goto(base + "/app#signal")
             for _ in range(80):
-                if await page.evaluate("!!document.querySelector('#sigsellers svg')"):
+                if await page.evaluate("!!(document.querySelector('#sigcpr') || {}).innerHTML"):
                     break
                 await asyncio.sleep(0.25)
             print("1. THE PAGE")
-            check("the Signal tab's chain drawing is up", await page.evaluate("!!document.querySelector('#sigsellers svg')"))
+            check("the Signal tab is up, with its CPR box", await page.evaluate("!!(document.querySelector('#sigcpr') || {}).innerHTML"))
+            check("...and no option chain drawing on it", await page.evaluate(
+                "!document.querySelector('#sigsellers') && !document.querySelector('#sigcard svg.ocl')"))
             check("the test's shorter holds were written into the page", len(set(rewrote)) == len(REWRITE),
                   sorted(set(rewrote)))
             check("no pull-to-refresh: the page's overscroll is none",
                   await page.evaluate("getComputedStyle(document.documentElement).overscrollBehaviorY") == "none")
-            await page.evaluate("document.querySelector('#sigsellers').scrollIntoView({block: 'center'})")
+            await page.evaluate("document.querySelector('#sigcpr').scrollIntoView({block: 'center'})")
             await asyncio.sleep(1.5)
 
             async def sample():
-                return await page.evaluate("""() => { const e = document.querySelector('#sigsellers');
-                    return [!!(e && e.querySelector('svg')), e ? e.offsetHeight : 0, document.documentElement.scrollHeight,
-                            Math.round(scrollY), !!(document.querySelector('#sigcpr') || {}).innerHTML]; }""")
+                return await page.evaluate("""() => { const e = document.querySelector('#sigcpr');
+                    return [!!(e && e.innerHTML), e ? e.offsetHeight : 0, document.documentElement.scrollHeight,
+                            Math.round(scrollY)]; }""")
             h0 = await sample()
-            print("2. A BAD FEW SECONDS (empty chain fetches, readings without sellers or CPR)")
+            print("2. A BAD FEW SECONDS (readings without sellers or CPR)")
             seen = []
             for gap in range(2):
                 mode.update(live=False, chain=False)
@@ -172,19 +177,18 @@ async def main():
                 for _ in range(20):
                     seen.append(await sample())
                     await asyncio.sleep(0.1)
-            check("the drawing stayed on screen in every sample", all(s[0] for s in seen),
+            check("the CPR stayed on screen in every sample", all(s[0] for s in seen),
                   f"{sum(not s[0] for s in seen)} of {len(seen)} without it")
-            check("...and the CPR", all(s[4] for s in seen), f"{sum(not s[4] for s in seen)} of {len(seen)} without it")
             drop = h0[2] - min(s[2] for s in seen)
-            check("the page never shrank under the reader", drop < 100, f"shrank {drop}px (drawing {h0[1]}px)")
+            check("the page never shrank under the reader", drop < 60, f"shrank {drop}px (CPR box {h0[1]}px)")
             moved = max(abs(s[3] - h0[3]) for s in seen)
             check("...nor moved them", moved < 100, f"{moved}px")
             print("3. REALLY GONE")
             mode.update(live=False, chain=False)
-            await asyncio.sleep(12)                                    # past both shortened holds
+            await asyncio.sleep(9)                                     # past the shortened hold
             gone = await sample()
-            check("once the data has been gone past the hold, the drawing and CPR clear (no frozen picture)",
-                  not gone[0] and not gone[4], gone)
+            check("once the data has been gone past the hold, the CPR clears (no frozen picture)", not gone[0], gone)
+            check("the Signal tab never asked for the option chain", chain_asks[0] == 0, chain_asks[0])
             print("4. ONE REQUEST AT A TIME")
             check("never two price requests in flight", flight["/api/tick"][1] <= 1, f"most at once {flight['/api/tick'][1]}")
             check("never two state requests in flight", flight["/api/state"][1] <= 1, f"most at once {flight['/api/state'][1]}")
