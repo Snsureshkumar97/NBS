@@ -657,6 +657,11 @@ def _public_base(rec, name=None):
         # before a ticket exists the page still needs it to label the ladder.
         "exit_at": ("T3" if rec.get("target_basis") == "plain_r" else (lambda v: v if v in ("T1", "T2", "T3") else "T3")(
             str(getattr(config, "EXIT_AT_TARGET", "T3") or "T3").upper())),
+        # config.RULES_EXIT "breakeven_t1" (4 Dec 2026): a rules ticket on an Indian index moves its stop to the entry at
+        # T1 and nothing else moves it - the page says so before a ticket exists (tickets.breakeven_at_t1 after)
+        "be_at_t1": (getattr(config, "RULES_EXIT", "steps") == "breakeven_t1" and not config.is_cfd(name or rec.get("index"))
+                     and rec.get("target_basis") not in ("plain_r", "rule")
+                     and ((rec.get("rule") or {}).get("system") or "rules") == "rules"),
         "odds": _ladder_odds(rec, tech),
         # What the trade costs to do, so the page can show the reward and the
         # risk after charges rather than before them.

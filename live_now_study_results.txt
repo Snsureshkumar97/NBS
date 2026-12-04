@@ -1,0 +1,121 @@
+live_now_study.py - run 4 Dec 2026 on 15-minute data 4 Aug 2020 (Midcap 21 Jan 2022) - 3 Dec 2026, six-year history
+
+==========================================================================================================================================================================
+NIFTY   per lot after costs, honest fills, realistic option prices  (to 15 Aug 2025 | held out)
+==========================================================================================================================================================================
+   RULES                                         1545   48% ₹  -196,878 PF 0.82 DD ₹ 203,894 day ₹  -8,440  |  422   48% ₹   -53,811 PF 0.84 DD ₹  86,834 day ₹  -9,510
+   RULES_ONE_A_DAY                                893   44% ₹  -163,392 PF 0.76 DD ₹ 171,058 day ₹  -4,969  |  237   48% ₹   -20,618 PF 0.89 DD ₹  50,758 day ₹  -5,047
+   LIVE_NOW                                       893   47% ₹   -57,880 PF 0.91 DD ₹  93,000 day ₹  -4,969  |  237   51% ₹   +20,304 PF 1.11 DD ₹  26,118 day ₹  -5,047
+   LIVE_NOW_FLICKER                               893   47% ₹  -127,503 PF 0.81 DD ₹ 139,056 day ₹  -4,969  |  237   51% ₹    -8,694 PF 0.95 DD ₹  45,699 day ₹  -5,047
+   BIG_CANDLE                                     332   38% ₹   +61,489 PF 1.15 DD ₹  65,247 day ₹  -7,039  |   62   44% ₹   +22,041 PF 1.31 DD ₹  14,217 day ₹  -4,117
+   SUPERTR                                        638   39% ₹   -45,503 PF 0.95 DD ₹  97,628 day ₹  -8,934  |  162   41% ₹   -15,142 PF 0.94 DD ₹  48,597 day ₹  -9,286
+   SUPERTR_ONE_A_DAY                              627   39% ₹   -38,206 PF 0.96 DD ₹  90,369 day ₹  -8,167  |  162   41% ₹   -15,142 PF 0.94 DD ₹  48,597 day ₹  -9,286
+   CAMARILLA                                      841   38% ₹   -38,170 PF 0.96 DD ₹ 135,665 day ₹  -8,164  |  238   42% ₹   -19,296 PF 0.94 DD ₹  58,300 day ₹  -9,743
+   CAMARILLA_ONE_A_DAY                            841   38% ₹   -38,170 PF 0.96 DD ₹ 135,665 day ₹  -8,164  |  238   42% ₹   -19,296 PF 0.94 DD ₹  58,300 day ₹  -9,743
+                                                   double slippage (0.5%)     half-years in profit       Monte Carlo 95% worst drop   VERDICT
+  RULES                                        ₹  -251,715 | ₹  -72,249           3 of 13            ₹  306,924 | ₹  121,173      no - loses first period
+  RULES_ONE_A_DAY                              ₹  -195,137 | ₹  -31,281           3 of 13            ₹  250,065 | ₹   80,823      no - loses first period
+  LIVE_NOW                                     ₹   -89,890 | ₹   +9,538           5 of 13            ₹  159,152 | ₹   55,087      no - loses first period
+  LIVE_NOW_FLICKER                             ₹  -159,338 | ₹  -19,387           5 of 13            ₹  215,173 | ₹   69,584      no - loses first period
+  BIG_CANDLE                                   ₹   +50,358 | ₹  +19,266           8 of 13            ₹   98,162 | ₹   37,008      FITS
+  SUPERTR                                      ₹   -66,596 | ₹  -21,907           5 of 13            ₹  248,205 | ₹  113,460      no - loses first period
+  SUPERTR_ONE_A_DAY                            ₹   -58,987 | ₹  -21,907           5 of 13            ₹  240,229 | ₹  113,460      no - loses first period
+  CAMARILLA                                    ₹   -66,213 | ₹  -28,822           5 of 13            ₹  255,922 | ₹  127,300      no - loses first period
+  CAMARILLA_ONE_A_DAY                          ₹   -66,213 | ₹  -28,822           5 of 13            ₹  255,922 | ₹  127,300      no - loses first period
+  closed how (LIVE_NOW): {'stop': 843, 'breakeven-close': 245, 'target': 31, 'close': 11}
+  closed how (LIVE_NOW_FLICKER): {'stop': 864, 'breakeven-close': 245, 'close': 11, 'target': 10}
+==========================================================================================================================================================================
+BANKNIFTY   per lot after costs, honest fills, realistic option prices  (to 15 Aug 2025 | held out)
+==========================================================================================================================================================================
+   RULES                                         1467   47% ₹  -321,992 PF 0.78 DD ₹ 344,712 day ₹  -8,646  |  468   46% ₹   -59,895 PF 0.88 DD ₹  92,684 day ₹ -10,944
+   RULES_ONE_A_DAY                                853   45% ₹  -193,360 PF 0.79 DD ₹ 227,421 day ₹  -7,389  |  262   43% ₹   -55,282 PF 0.82 DD ₹  85,977 day ₹  -8,144
+   LIVE_NOW                                       853   47% ₹   -44,856 PF 0.95 DD ₹ 112,295 day ₹  -7,389  |  262   44% ₹    -9,269 PF 0.97 DD ₹  48,032 day ₹  -8,144
+   LIVE_NOW_FLICKER                               853   47% ₹  -137,100 PF 0.85 DD ₹ 170,372 day ₹  -7,389  |  262   44% ₹   -38,640 PF 0.87 DD ₹  66,572 day ₹  -8,144
+   BIG_CANDLE                                     359   39% ₹    -9,331 PF 0.98 DD ₹  79,617 day ₹  -6,917  |   64   47% ₹   +29,181 PF 1.27 DD ₹  21,234 day ₹  -6,254
+   SUPERTR                                        599   41% ₹  +113,718 PF 1.11 DD ₹  85,616 day ₹  -8,815  |  172   44% ₹   -28,748 PF 0.91 DD ₹  74,027 day ₹ -11,769
+   SUPERTR_ONE_A_DAY                              591   41% ₹  +107,158 PF 1.10 DD ₹  76,528 day ₹  -8,815  |  171   44% ₹   -26,664 PF 0.91 DD ₹  71,943 day ₹ -11,769
+   CAMARILLA                                      767   39% ₹    +6,318 PF 1.01 DD ₹ 130,964 day ₹ -10,808  |  220   41% ₹   -37,430 PF 0.91 DD ₹ 105,437 day ₹ -14,108
+   CAMARILLA_ONE_A_DAY                            767   39% ₹    +6,318 PF 1.01 DD ₹ 130,964 day ₹ -10,808  |  220   41% ₹   -37,430 PF 0.91 DD ₹ 105,437 day ₹ -14,108
+                                                   double slippage (0.5%)     half-years in profit       Monte Carlo 95% worst drop   VERDICT
+  RULES                                        ₹  -406,443 | ₹ -107,886           1 of 13            ₹  469,732 | ₹  165,188      no - loses first period
+  RULES_ONE_A_DAY                              ₹  -241,954 | ₹  -81,965           3 of 13            ₹  316,438 | ₹  136,239      no - loses first period
+  LIVE_NOW                                     ₹   -93,822 | ₹  -36,068           6 of 13            ₹  190,265 | ₹  103,782      no - loses first period
+  LIVE_NOW_FLICKER                             ₹  -185,835 | ₹  -65,365           6 of 13            ₹  262,658 | ₹  120,513      no - loses first period
+  BIG_CANDLE                                   ₹   -26,944 | ₹  +22,549           6 of 13            ₹  165,951 | ₹   55,550      no - loses first period
+  SUPERTR                                      ₹   +82,596 | ₹  -45,536           7 of 13            ₹  198,414 | ₹  149,772      no - loses held out
+  SUPERTR_ONE_A_DAY                            ₹   +76,562 | ₹  -43,430           8 of 13            ₹  201,615 | ₹  147,506      no - loses held out
+  CAMARILLA                                    ₹   -33,034 | ₹  -59,111           6 of 13            ₹  255,022 | ₹  171,316      no - loses held out
+  CAMARILLA_ONE_A_DAY                          ₹   -33,034 | ₹  -59,111           6 of 13            ₹  255,022 | ₹  171,316      no - loses held out
+  closed how (LIVE_NOW): {'stop': 815, 'breakeven-close': 256, 'target': 31, 'close': 13}
+  closed how (LIVE_NOW_FLICKER): {'stop': 835, 'breakeven-close': 256, 'target': 12, 'close': 12}
+==========================================================================================================================================================================
+SENSEX   per lot after costs, honest fills, realistic option prices  (to 15 Aug 2025 | held out)
+==========================================================================================================================================================================
+   RULES                                         1484   49% ₹  -188,295 PF 0.82 DD ₹ 213,837 day ₹  -8,544  |  408   51% ₹   -32,036 PF 0.89 DD ₹  45,900 day ₹  -8,757
+   RULES_ONE_A_DAY                                867   47% ₹  -115,698 PF 0.82 DD ₹ 150,074 day ₹  -5,376  |  225   55% ₹    +2,071 PF 1.01 DD ₹  27,671 day ₹  -4,573
+   LIVE_NOW                                       867   49% ₹   -13,950 PF 0.98 DD ₹  80,590 day ₹  -5,376  |  225   58% ₹   +42,828 PF 1.26 DD ₹  25,559 day ₹  -4,573
+   LIVE_NOW_FLICKER                               867   49% ₹   -81,490 PF 0.87 DD ₹ 118,527 day ₹  -5,376  |  225   58% ₹   +26,113 PF 1.16 DD ₹  25,489 day ₹  -4,573
+   BIG_CANDLE                                     339   37% ₹   +20,972 PF 1.05 DD ₹  81,157 day ₹  -6,942  |   52   50% ₹   +31,384 PF 1.62 DD ₹  17,727 day ₹  -4,545
+   SUPERTR                                        629   41% ₹    +6,894 PF 1.01 DD ₹ 113,266 day ₹  -8,437  |  162   42% ₹      +761 PF 1.00 DD ₹  45,030 day ₹  -8,361
+   SUPERTR_ONE_A_DAY                              619   40% ₹    -2,129 PF 1.00 DD ₹ 115,220 day ₹  -8,437  |  162   42% ₹      +761 PF 1.00 DD ₹  45,030 day ₹  -8,361
+   CAMARILLA                                      826   39% ₹   -18,521 PF 0.98 DD ₹ 108,694 day ₹  -7,080  |  235   44% ₹      -796 PF 1.00 DD ₹  56,079 day ₹  -8,538
+   CAMARILLA_ONE_A_DAY                            826   39% ₹   -18,521 PF 0.98 DD ₹ 108,694 day ₹  -7,080  |  235   44% ₹      -796 PF 1.00 DD ₹  56,079 day ₹  -8,538
+                                                   double slippage (0.5%)     half-years in profit       Monte Carlo 95% worst drop   VERDICT
+  RULES                                        ₹  -241,249 | ₹  -48,833           2 of 13            ₹  295,554 | ₹   98,246      no - loses first period
+  RULES_ONE_A_DAY                              ₹  -146,988 | ₹   -7,373           3 of 13            ₹  206,634 | ₹   57,312      no - loses first period
+  LIVE_NOW                                     ₹   -45,495 | ₹  +33,281           7 of 13            ₹  122,403 | ₹   37,844      no - loses first period
+  LIVE_NOW_FLICKER                             ₹  -112,865 | ₹  +16,608           4 of 13            ₹  173,323 | ₹   43,291      no - loses first period
+  BIG_CANDLE                                   ₹    +9,925 | ₹  +29,555           9 of 13            ₹  125,014 | ₹   26,993      FITS
+  SUPERTR                                      ₹   -14,082 | ₹   -5,345           6 of 13            ₹  222,143 | ₹  116,116      no - not at double slippage, too few profitable half-years
+  SUPERTR_ONE_A_DAY                            ₹   -22,743 | ₹   -5,345           6 of 13            ₹  227,451 | ₹  116,116      no - loses first period
+  CAMARILLA                                    ₹   -45,977 | ₹   -9,822           7 of 13            ₹  246,275 | ₹  118,000      no - loses first period
+  CAMARILLA_ONE_A_DAY                          ₹   -45,977 | ₹   -9,822           7 of 13            ₹  246,275 | ₹  118,000      no - loses first period
+  closed how (LIVE_NOW): {'stop': 803, 'breakeven-close': 246, 'target': 29, 'close': 14}
+  closed how (LIVE_NOW_FLICKER): {'stop': 819, 'breakeven-close': 246, 'close': 14, 'target': 13}
+==========================================================================================================================================================================
+MIDCPNIFTY   per lot after costs, honest fills, realistic option prices  (to 15 Aug 2025 | held out)
+==========================================================================================================================================================================
+   RULES                                         1347   48% ₹   -31,855 PF 0.97 DD ₹ 129,254 day ₹ -10,604  |  489   49% ₹   -33,028 PF 0.94 DD ₹  80,757 day ₹ -12,124
+   RULES_ONE_A_DAY                                746   47% ₹   -23,792 PF 0.96 DD ₹  80,049 day ₹  -6,105  |  271   44% ₹   -55,653 PF 0.84 DD ₹  71,179 day ₹  -7,721
+   LIVE_NOW                                       746   49% ₹  +139,936 PF 1.22 DD ₹  50,553 day ₹  -6,105  |  271   45% ₹   +13,457 PF 1.04 DD ₹  59,488 day ₹  -7,721
+   LIVE_NOW_FLICKER                               746   49% ₹   +70,422 PF 1.11 DD ₹  65,221 day ₹  -6,105  |  271   45% ₹   -14,811 PF 0.96 DD ₹  65,759 day ₹  -7,721
+   BIG_CANDLE                                     255   47% ₹  +126,194 PF 1.33 DD ₹  31,426 day ₹ -11,972  |   74   43% ₹   +14,490 PF 1.10 DD ₹  28,556 day ₹  -6,293
+   SUPERTR                                        453   48% ₹  +209,145 PF 1.32 DD ₹  62,468 day ₹ -15,900  |  178   51% ₹   +88,152 PF 1.26 DD ₹  38,374 day ₹ -12,787
+   SUPERTR_ONE_A_DAY                              448   48% ₹  +217,711 PF 1.34 DD ₹  65,039 day ₹ -11,656  |  176   51% ₹   +89,373 PF 1.27 DD ₹  38,374 day ₹ -12,787
+   CAMARILLA                                      573   48% ₹  +167,555 PF 1.23 DD ₹  38,985 day ₹  -9,252  |  202   45% ₹   +35,475 PF 1.09 DD ₹  96,535 day ₹ -14,774
+   CAMARILLA_ONE_A_DAY                            573   48% ₹  +167,555 PF 1.23 DD ₹  38,985 day ₹  -9,252  |  202   45% ₹   +35,475 PF 1.09 DD ₹  96,535 day ₹ -14,774
+                                                   double slippage (0.5%)     half-years in profit       Monte Carlo 95% worst drop   VERDICT
+  RULES                                        ₹  -146,876 | ₹  -88,880           4 of 10            ₹  191,816 | ₹  157,219      no - loses first period
+  RULES_ONE_A_DAY                              ₹   -87,589 | ₹  -86,901           3 of 10            ₹  146,602 | ₹  149,793      no - loses first period
+  LIVE_NOW                                     ₹   +75,729 | ₹  -17,964           7 of 10            ₹   69,732 | ₹  100,912      no - not at double slippage
+  LIVE_NOW_FLICKER                             ₹    +6,389 | ₹  -46,161           7 of 10            ₹   88,482 | ₹  118,109      no - loses held out
+  BIG_CANDLE                                   ₹  +104,436 | ₹   +6,084           8 of 10            ₹   85,630 | ₹   76,081      FITS
+  SUPERTR                                      ₹  +170,099 | ₹  +67,946           9 of 10            ₹  108,728 | ₹  102,459      FITS
+  SUPERTR_ONE_A_DAY                            ₹  +178,972 | ₹  +69,397           9 of 10            ₹  103,949 | ₹  101,774      FITS
+  CAMARILLA                                    ₹  +119,723 | ₹  +12,330           8 of 10            ₹  112,407 | ₹  129,775      FITS
+  CAMARILLA_ONE_A_DAY                          ₹  +119,723 | ₹  +12,330           8 of 10            ₹  112,407 | ₹  129,775      FITS
+  closed how (LIVE_NOW): {'stop': 784, 'breakeven-close': 191, 'target': 22, 'close': 20}
+  closed how (LIVE_NOW_FLICKER): {'stop': 799, 'breakeven-close': 191, 'close': 18, 'target': 9}
+==========================================================================================================================================================================
+WHAT THE ACCOUNT RUNS (the two bounds) against what passed, per lot, to 15 Aug 2025 / held out
+  NIFTY       LIVE_NOW ₹-57,880 / ₹+20,304, worst case ₹-127,503 / ₹-8,694   passed: BIG_CANDLE ₹+61,489 / ₹+22,041
+  BANKNIFTY   LIVE_NOW ₹-44,856 / ₹-9,269, worst case ₹-137,100 / ₹-38,640   passed: nothing
+  SENSEX      LIVE_NOW ₹-13,950 / ₹+42,828, worst case ₹-81,490 / ₹+26,113   passed: BIG_CANDLE ₹+20,972 / ₹+31,384
+  MIDCPNIFTY  LIVE_NOW ₹+139,936 / ₹+13,457, worst case ₹+70,422 / ₹-14,811   passed: BIG_CANDLE ₹+126,194 / ₹+14,490; SUPERTR ₹+209,145 / ₹+88,152; SUPERTR_ONE_A_DAY ₹+217,711 / ₹+89,373; CAMARILLA ₹+167,555 / ₹+35,475; CAMARILLA_ONE_A_DAY ₹+167,555 / ₹+35,475
+==========================================================================================================================================================================
+THE BACKTEST'S TRADES FROM 2026-11-05 (to set beside the tool's real paper log), per lot after costs
+  LIVE_NOW
+    NIFTY        15 trades  ₹  +14,829   05Nov 09:30 CE stop +2,405  06Nov 14:15 CE stop +1,576  11Nov 09:30 CE stop +2,637  12Nov 10:45 CE stop -4,070  13Nov 11:15 PE stop +1,826  16Nov 09:45 CE stop -2,983  18Nov 09:45 PE break -1,401  19Nov 10:00 CE stop +1,784  20Nov 09:30 CE stop +2,721  25Nov 09:30 CE stop +4,904  26Nov 10:30 CE stop -410  27Nov 11:00 PE stop +2,020  30Nov 09:30 CE stop +1,306  01Dec 09:30 CE stop +1,004  02Dec 09:30 PE stop +1,510
+    BANKNIFTY    14 trades  ₹  +18,781   11Nov 09:30 CE stop +3,394  12Nov 10:15 CE break -3,811  13Nov 09:30 PE break -1,161  16Nov 09:45 CE stop +3,121  17Nov 09:30 CE targe +9,228  18Nov 09:45 PE stop -4,668  19Nov 10:15 CE stop +2,445  20Nov 09:30 CE stop +4,420  25Nov 09:30 CE stop -598  26Nov 10:15 CE stop +4,346  27Nov 11:00 PE close +4,178  30Nov 09:30 CE stop -615  01Dec 09:30 CE stop -3,945  02Dec 09:30 PE stop +2,446
+    SENSEX       13 trades  ₹   -1,672   06Nov 10:30 CE stop -3,645  11Nov 11:00 CE break -3,161  13Nov 11:15 PE stop +1,899  16Nov 10:00 CE stop -3,079  17Nov 09:45 CE stop +1,991  18Nov 09:45 PE break -1,410  20Nov 09:30 CE stop +2,056  23Nov 10:15 PE stop +1,916  25Nov 12:45 CE stop -2,288  27Nov 11:00 PE stop +1,969  30Nov 09:30 CE stop +1,783  01Dec 09:30 CE stop -2,896  02Dec 09:30 PE stop +3,193
+    MIDCPNIFTY   14 trades  ₹  -14,788   05Nov 09:45 CE stop +2,835  06Nov 09:30 PE stop -4,317  09Nov 09:30 CE break -1,051  11Nov 09:30 CE stop +3,114  12Nov 10:30 CE break -2,404  16Nov 10:00 CE stop -4,149  17Nov 09:45 CE stop +1,558  18Nov 09:30 PE stop +2,986  19Nov 09:30 PE stop -3,815  20Nov 12:45 CE stop -3,849  25Nov 09:45 CE break -637  26Nov 09:45 CE stop +2,256  27Nov 09:45 CE stop -4,470  30Nov 09:45 CE break -2,845
+  LIVE_NOW_FLICKER
+    NIFTY        15 trades  ₹  +12,954   05Nov 09:30 CE stop +2,405  06Nov 14:15 CE stop +1,591  11Nov 09:30 CE stop +2,637  12Nov 10:45 CE stop -4,070  13Nov 11:15 PE stop +1,826  16Nov 09:45 CE stop -2,983  18Nov 09:45 PE break -1,401  19Nov 10:00 CE stop +2,195  20Nov 09:30 CE stop +2,855  25Nov 09:30 CE stop +2,420  26Nov 10:30 CE stop -410  27Nov 11:00 PE stop +2,035  30Nov 09:30 CE stop +1,341  01Dec 09:30 CE stop +1,004  02Dec 09:30 PE stop +1,510
+    BANKNIFTY    14 trades  ₹  +11,742   11Nov 09:30 CE stop +3,394  12Nov 10:15 CE break -3,811  13Nov 09:30 PE break -1,161  16Nov 09:45 CE stop +3,273  17Nov 09:30 CE stop +3,458  18Nov 09:45 PE stop -4,668  19Nov 10:15 CE stop +2,445  20Nov 09:30 CE stop +4,420  25Nov 09:30 CE stop -598  26Nov 10:15 CE stop +4,106  27Nov 11:00 PE stop +2,997  30Nov 09:30 CE stop -615  01Dec 09:30 CE stop -3,945  02Dec 09:30 PE stop +2,446
+    SENSEX       13 trades  ₹   -2,900   06Nov 10:30 CE stop -3,645  11Nov 11:00 CE break -3,161  13Nov 11:15 PE stop +1,911  16Nov 10:00 CE stop -3,079  17Nov 09:45 CE stop +2,012  18Nov 09:45 PE break -1,410  20Nov 09:30 CE stop +2,405  23Nov 10:15 PE stop +1,916  25Nov 12:45 CE stop -2,288  27Nov 11:00 PE stop +1,981  30Nov 09:30 CE stop +1,783  01Dec 09:30 CE stop -2,896  02Dec 09:30 PE stop +1,572
+    MIDCPNIFTY   14 trades  ₹  -14,759   05Nov 09:45 CE stop +2,850  06Nov 09:30 PE stop -4,317  09Nov 09:30 CE break -1,051  11Nov 09:30 CE stop +3,114  12Nov 10:30 CE break -2,404  16Nov 10:00 CE stop -4,149  17Nov 09:45 CE stop +1,558  18Nov 09:30 PE stop +3,001  19Nov 09:30 PE stop -3,815  20Nov 12:45 CE stop -3,849  25Nov 09:45 CE break -637  26Nov 09:45 CE stop +2,256  27Nov 09:45 CE stop -4,470  30Nov 09:45 CE break -2,845
+
+THE TOOL'S REAL PAPER LOG, the owner's account, 5 Nov - 4 Dec 2026 (rules, 1 lot each, before charges):
+  25 trades on 7 days (5, 6, 13 Nov; 1, 2, 3, 4 Dec), -9,251. 14 touched T1 and ALL 14 closed at the T1 stop (+29,477,
+  about +2,100 each); 11 never reached T1 and closed at the stop or the 2-hour breakeven (-38,728, about -3,500 each).
+  To 3 Dec (the backtest's last day): 22 trades, about -1,700. Nifty +2,785, Bank Nifty -2,424, Sensex -57, Midcap -2,010.

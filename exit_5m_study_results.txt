@@ -1,0 +1,87 @@
+exit_5m_study.py - run 4 Dec 2026; 15-minute entries + 5-minute exits, 3 Aug 2020 (Midcap 21 Jan 2022) - 3 Dec 2026
+
+==========================================================================================================================================================================
+NIFTY   one a day, per lot after costs  (to 15 Aug 2025 | held out)   5-minute walk: 3,049 trades, fallback to 15-minute 0
+==========================================================================================================================================================================
+   NOW                                            893   47% ₹  -173,846 PF 0.74 DD ₹ 180,881 day ₹  -4,969  |  237   51% ₹    -4,554 PF 0.98 DD ₹  42,510 day ₹  -5,047
+   IDEA                                           893   45% ₹  -148,298 PF 0.78 DD ₹ 154,595 day ₹  -4,969  |  237   48% ₹   -17,631 PF 0.91 DD ₹  48,354 day ₹  -5,047
+   IDEA_NO_T3                                     893   45% ₹  -142,564 PF 0.79 DD ₹ 149,980 day ₹  -4,969  |  237   48% ₹   -13,777 PF 0.93 DD ₹  46,138 day ₹  -5,047
+   IDEA_15M                                       893   43% ₹  -106,033 PF 0.84 DD ₹ 135,424 day ₹  -4,969  |  237   45% ₹   -13,353 PF 0.93 DD ₹  51,847 day ₹  -5,047
+   BE_AT_T1                                       893   26% ₹  -127,101 PF 0.83 DD ₹ 155,719 day ₹  -4,969  |  237   25% ₹   -11,118 PF 0.95 DD ₹  62,116 day ₹  -5,047
+                                                   double slippage (0.5%)    half-years in profit   better than NOW     Monte Carlo 95% worst drop   closed how
+  NOW                                          ₹  -205,565 | ₹  -15,258          3 of 13                   -     ₹  254,301 | ₹   66,411     stop 871, breakeven-close 245, close 11, target 3
+  IDEA                                         ₹  -180,081 | ₹  -28,302          4 of 13             9 of 13     ₹  236,715 | ₹   77,939     stop 837, breakeven-close 245, target 33, close 15
+  IDEA_NO_T3                                   ₹  -174,361 | ₹  -24,457          4 of 13             9 of 13     ₹  231,319 | ₹   75,848     stop 869, breakeven-close 245, close 16
+  IDEA_15M                                     ₹  -137,921 | ₹  -24,035          5 of 13            11 of 13     ₹  204,280 | ₹   77,419     stop 774, breakeven-close 245, target 93, close 18
+  BE_AT_T1                                     ₹  -158,937 | ₹  -21,805          3 of 13             7 of 13     ₹  238,930 | ₹   88,424     stop 584, breakeven-close 245, target 203, close 98
+  VERDICT IDEA vs NOW: ₹+25,548 / ₹-13,077 (double slippage ₹+25,484 / ₹-13,044)  ->  NOT better in both periods
+  VERDICT IDEA_NO_T3 vs NOW: ₹+31,282 / ₹-9,223 (double slippage ₹+31,204 / ₹-9,200)  ->  NOT better in both periods
+  average win / loss per trade: NOW ₹+1,252 / ₹-1,466 (544 won of 1130)   IDEA ₹+1,349 / ₹-1,413 (518 won of 1130)
+==========================================================================================================================================================================
+BANKNIFTY   one a day, per lot after costs  (to 15 Aug 2025 | held out)   5-minute walk: 3,006 trades, fallback to 15-minute 0
+==========================================================================================================================================================================
+   NOW                                            853   47% ₹  -199,658 PF 0.78 DD ₹ 216,520 day ₹  -7,383  |  262   44% ₹   -44,630 PF 0.85 DD ₹  67,521 day ₹  -8,137
+   IDEA                                           853   45% ₹  -175,761 PF 0.80 DD ₹ 210,434 day ₹  -7,383  |  262   43% ₹   -43,321 PF 0.85 DD ₹  71,641 day ₹  -8,137
+   IDEA_NO_T3                                     853   45% ₹  -184,977 PF 0.79 DD ₹ 218,964 day ₹  -7,383  |  262   43% ₹   -44,950 PF 0.85 DD ₹  72,233 day ₹  -8,137
+   IDEA_15M                                       853   43% ₹  -158,933 PF 0.82 DD ₹ 183,509 day ₹  -7,383  |  262   42% ₹   -55,381 PF 0.81 DD ₹  78,748 day ₹  -8,137
+   BE_AT_T1                                       853   24% ₹  -151,931 PF 0.85 DD ₹ 182,952 day ₹  -7,383  |  262   24% ₹   -20,490 PF 0.94 DD ₹  54,716 day ₹  -8,137
+                                                   double slippage (0.5%)    half-years in profit   better than NOW     Monte Carlo 95% worst drop   closed how
+  NOW                                          ₹  -248,237 | ₹  -71,340          3 of 13                   -     ₹  313,809 | ₹  124,854     stop 842, breakeven-close 256, close 12, target 5
+  IDEA                                         ₹  -224,400 | ₹  -70,034          4 of 13             9 of 13     ₹  299,772 | ₹  127,974     stop 806, breakeven-close 256, target 41, close 12
+  IDEA_NO_T3                                   ₹  -233,593 | ₹  -71,659          4 of 13             8 of 13     ₹  309,293 | ₹  128,640     stop 847, breakeven-close 256, close 12
+  IDEA_15M                                     ₹  -207,614 | ₹  -82,065          3 of 13             9 of 13     ₹  293,249 | ₹  137,428     stop 767, breakeven-close 256, target 77, close 15
+  BE_AT_T1                                     ₹  -200,629 | ₹  -47,260          3 of 13             9 of 13     ₹  309,850 | ₹  129,854     stop 588, breakeven-close 256, target 183, close 88
+  VERDICT IDEA vs NOW: ₹+23,897 / ₹+1,309 (double slippage ₹+23,837 / ₹+1,306)  ->  BETTER
+  VERDICT IDEA_NO_T3 vs NOW: ₹+14,681 / ₹-320 (double slippage ₹+14,644 / ₹-319)  ->  NOT better in both periods
+  average win / loss per trade: NOW ₹+1,837 / ₹-1,990 (516 won of 1115)   IDEA ₹+1,957 / ₹-1,941 (499 won of 1115)
+==========================================================================================================================================================================
+SENSEX   one a day, per lot after costs  (to 15 Aug 2025 | held out)   5-minute walk: 2,932 trades, fallback to 15-minute 4
+==========================================================================================================================================================================
+   NOW                                            867   49% ₹  -129,102 PF 0.80 DD ₹ 151,003 day ₹  -5,376  |  225   58% ₹   +21,070 PF 1.13 DD ₹  25,140 day ₹  -4,567
+   IDEA                                           867   48% ₹  -106,798 PF 0.83 DD ₹ 142,375 day ₹  -5,376  |  225   55% ₹   +13,945 PF 1.09 DD ₹  26,802 day ₹  -4,567
+   IDEA_NO_T3                                     867   48% ₹  -103,432 PF 0.84 DD ₹ 136,712 day ₹  -5,376  |  225   55% ₹   +13,934 PF 1.09 DD ₹  26,802 day ₹  -4,567
+   IDEA_15M                                       867   45% ₹  -104,089 PF 0.84 DD ₹ 143,595 day ₹  -5,376  |  225   53% ₹    +8,928 PF 1.05 DD ₹  28,282 day ₹  -4,567
+   BE_AT_T1                                       867   25% ₹  -117,425 PF 0.84 DD ₹ 152,566 day ₹  -5,376  |  225   32% ₹   +41,482 PF 1.23 DD ₹  31,112 day ₹  -4,567
+                                                   double slippage (0.5%)    half-years in profit   better than NOW     Monte Carlo 95% worst drop   closed how
+  NOW                                          ₹  -160,358 | ₹  +11,578          4 of 13                   -     ₹  212,990 | ₹   44,747     stop 830, breakeven-close 246, close 14, target 2
+  IDEA                                         ₹  -138,110 | ₹   +4,470          3 of 13             8 of 13     ₹  197,559 | ₹   50,059     stop 797, breakeven-close 246, target 32, close 17
+  IDEA_NO_T3                                   ₹  -134,752 | ₹   +4,460          4 of 13             7 of 13     ₹  196,172 | ₹   50,085     stop 827, breakeven-close 246, close 19
+  IDEA_15M                                     ₹  -135,408 | ₹     -534          5 of 13             4 of 13     ₹  201,827 | ₹   56,409     stop 746, breakeven-close 246, target 79, close 21
+  BE_AT_T1                                     ₹  -148,711 | ₹  +31,939          4 of 13             8 of 13     ₹  227,112 | ₹   53,253     stop 554, breakeven-close 246, target 194, close 98
+  VERDICT IDEA vs NOW: ₹+22,304 / ₹-7,125 (double slippage ₹+22,248 / ₹-7,107)  ->  NOT better in both periods
+  VERDICT IDEA_NO_T3 vs NOW: ₹+25,670 / ₹-7,136 (double slippage ₹+25,606 / ₹-7,118)  ->  NOT better in both periods
+  average win / loss per trade: NOW ₹+1,254 / ₹-1,497 (555 won of 1092)   IDEA ₹+1,317 / ₹-1,462 (541 won of 1092)
+==========================================================================================================================================================================
+MIDCPNIFTY   one a day, per lot after costs  (to 15 Aug 2025 | held out)   5-minute walk: 2,885 trades, fallback to 15-minute 4
+==========================================================================================================================================================================
+   NOW                                            746   49% ₹   +29,341 PF 1.05 DD ₹  81,973 day ₹  -6,105  |  271   45% ₹   -39,861 PF 0.89 DD ₹  65,693 day ₹  -7,721
+   IDEA                                           746   48% ₹   +26,832 PF 1.04 DD ₹  66,833 day ₹  -6,105  |  271   44% ₹   -40,973 PF 0.88 DD ₹  61,118 day ₹  -7,721
+   IDEA_NO_T3                                     746   48% ₹   +15,107 PF 1.02 DD ₹  69,182 day ₹  -6,105  |  271   44% ₹   -47,494 PF 0.86 DD ₹  63,713 day ₹  -7,721
+   IDEA_15M                                       746   46% ₹   +28,985 PF 1.04 DD ₹  74,891 day ₹  -6,105  |  271   41% ₹   -54,055 PF 0.85 DD ₹  71,728 day ₹  -7,721
+   BE_AT_T1                                       746   27% ₹   +72,646 PF 1.10 DD ₹  56,427 day ₹  -6,105  |  271   23% ₹   -49,537 PF 0.87 DD ₹  88,337 day ₹  -7,721
+                                                   double slippage (0.5%)    half-years in profit   better than NOW     Monte Carlo 95% worst drop   closed how
+  NOW                                          ₹   -34,588 | ₹  -71,148          6 of 10                   -     ₹  105,207 | ₹  133,868     stop 804, breakeven-close 192, close 17, target 4
+  IDEA                                         ₹   -37,092 | ₹  -72,258          5 of 10             6 of 10     ₹  112,748 | ₹  139,515     stop 777, breakeven-close 192, target 29, close 19
+  IDEA_NO_T3                                   ₹   -48,788 | ₹  -78,762          4 of 10             4 of 10     ₹  121,465 | ₹  143,400     stop 806, breakeven-close 192, close 19
+  IDEA_15M                                     ₹   -34,944 | ₹  -85,307          5 of 10             5 of 10     ₹  118,847 | ₹  151,970     stop 728, breakeven-close 192, target 68, close 29
+  BE_AT_T1                                     ₹    +8,608 | ₹  -80,800          6 of 10             5 of 10     ₹  118,398 | ₹  164,511     stop 548, breakeven-close 192, target 149, close 128
+  VERDICT IDEA vs NOW: ₹-2,510 / ₹-1,112 (double slippage ₹-2,503 / ₹-1,109)  ->  NOT better in both periods
+  VERDICT IDEA_NO_T3 vs NOW: ₹-14,235 / ₹-7,633 (double slippage ₹-14,199 / ₹-7,614)  ->  NOT better in both periods
+  average win / loss per trade: NOW ₹+2,010 / ₹-1,896 (491 won of 1017)   IDEA ₹+2,084 / ₹-1,838 (473 won of 1017)
+==========================================================================================================================================================================
+ALL FOUR POOLED   one a day, per lot after costs  (to 15 Aug 2025 | held out)   5-minute walk: 11,872 trades, fallback to 15-minute 8
+==========================================================================================================================================================================
+   NOW                                           3359   48% ₹  -473,265 PF 0.83 DD ₹ 545,466 day ₹ -17,048  |  995   49% ₹   -67,975 PF 0.93 DD ₹ 130,481 day ₹ -23,070
+   IDEA                                          3359   47% ₹  -404,026 PF 0.86 DD ₹ 527,856 day ₹ -17,048  |  995   47% ₹   -87,980 PF 0.91 DD ₹ 153,896 day ₹ -23,070
+   IDEA_NO_T3                                    3359   47% ₹  -415,866 PF 0.85 DD ₹ 536,667 day ₹ -17,048  |  995   47% ₹   -92,286 PF 0.91 DD ₹ 156,034 day ₹ -23,070
+   IDEA_15M                                      3359   44% ₹  -340,070 PF 0.88 DD ₹ 494,321 day ₹ -17,048  |  995   45% ₹  -113,861 PF 0.89 DD ₹ 181,864 day ₹ -23,070
+   BE_AT_T1                                      3359   26% ₹  -323,811 PF 0.90 DD ₹ 482,782 day ₹ -17,048  |  995   26% ₹   -39,662 PF 0.96 DD ₹ 177,640 day ₹ -23,070
+                                                   double slippage (0.5%)    half-years in profit   better than NOW     Monte Carlo 95% worst drop   closed how
+  NOW                                          ₹  -648,748 | ₹ -146,168          4 of 13                   -     ₹  713,121 | ₹  260,944     stop 3347, breakeven-close 939, close 54, target 14
+  IDEA                                         ₹  -579,683 | ₹ -166,123          4 of 13             7 of 13     ₹  671,854 | ₹  282,852     stop 3217, breakeven-close 939, target 135, close 63
+  IDEA_NO_T3                                   ₹  -591,494 | ₹ -170,419          3 of 13             6 of 13     ₹  684,777 | ₹  285,648     stop 3349, breakeven-close 939, close 66
+  IDEA_15M                                     ₹  -515,887 | ₹ -191,940          5 of 13             8 of 13     ₹  639,796 | ₹  311,728     stop 3015, breakeven-close 939, target 317, close 83
+  BE_AT_T1                                     ₹  -499,669 | ₹ -117,926          3 of 13             9 of 13     ₹  683,708 | ₹  302,075     stop 2274, breakeven-close 939, target 729, close 412
+  VERDICT IDEA vs NOW: ₹+69,239 / ₹-20,005 (double slippage ₹+69,065 / ₹-19,955)  ->  NOT better in both periods
+  VERDICT IDEA_NO_T3 vs NOW: ₹+57,399 / ₹-24,311 (double slippage ₹+57,255 / ₹-24,250)  ->  NOT better in both periods
+  average win / loss per trade: NOW ₹+1,572 / ₹-1,714 (2106 won of 4354)   IDEA ₹+1,661 / ₹-1,664 (2031 won of 4354)

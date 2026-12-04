@@ -932,6 +932,23 @@ def _early_exit_text():
             "<a href=\"/results\">what it measured</a>.")
 
 
+def _stop_plan_text():
+    """The rules' stop plan as config.RULES_EXIT sets it - read from config like the two below, so the page never
+    promises a plan the server no longer runs."""
+    plan = getattr(config, "RULES_EXIT", "steps")
+    if plan == "breakeven_t1":
+        return ("Once a ticket is open its stop only ever moves in its favour: on the Indian indices, when T1 is "
+                "reached the stop moves to the entry price, and nothing else moves it before the exit target &mdash; "
+                "a reversal after T1 closes at about break-even. In use from 4 Dec 2026: on six years of history it "
+                "lost less than moving the stop up to each target or trailing it, in both periods.")
+    if plan == "fixed":
+        return ("On the Indian indices a ticket keeps one stop until its exit target &mdash; nothing moves it on "
+                "the way.")
+    return ("Once a ticket is open its stop only ever moves in its favour: each tier before the exit one becomes the "
+            "new stop the instant price reaches it, so a reversal after T1 costs back only to T1, never all the way "
+            "to the original stop.")
+
+
 def _time_breakeven_text():
     """Read from config, same reason _early_exit_text() is: the page cannot promise
     a rule the server no longer runs."""
@@ -1314,18 +1331,15 @@ def how_page(user=None, record=None):
      <code>{_esc(config.min_reward_risk_t3("BTC"))}</code> on crypto</td>
     <td>if the market cannot even travel as far as the stop, the trade is not
      worth its risk &mdash; it would have to win well over half the time just
-     to stand still. Crypto&rsquo;s figure is the user&rsquo;s own choice, not
-     the Indian indices&rsquo; pro_study-tested 1.0; a sweep against BTC&rsquo;s
-     own history did not single this value out as the best for profit
-     either</td></tr>
+     to stand still. The Indian figure comes from a six-year sweep of the
+     rules&rsquo; own settings (4 Dec 2026), where a higher bar was the one
+     setting that lost less on all four indices in both periods; crypto&rsquo;s
+     is the user&rsquo;s own choice</td></tr>
   </table>
   <p>ATR length is <code>{_cfg("ATR_LENGTH", 14)}</code>. Reach is estimated
    before anything is issued, which is the point — a gate applied afterwards
    would be a report, not a brake.</p>
-  <p>Once a ticket is open its stop only ever moves in its favour: each tier
-   before the exit one becomes the new stop the instant price reaches it, so a
-   reversal after T1 costs back only to T1, never all the way to the original
-   stop.{_early_exit_text()}{_time_breakeven_text()}</p>
+  <p>{_stop_plan_text()}{_early_exit_text()}{_time_breakeven_text()}</p>
  </section>
 
  <section>
@@ -1862,15 +1876,16 @@ def results_page(user=None, record=None):
     holding to target or stop would have, for &#8377;9,266 more in the first
     two years and &#8377;27,755 more in the held-out year, with the held-out
     drawdown &#8377;14,666 shallower. <b>In use from 27 Sep 2026.</b></li>
-   <li><b>Waiting before moving the stop up to T1.</b> The stop already moves
-    to T1 the instant price first reaches it (see how-it-works). Delaying that
+   <li><b>Waiting before moving the stop up to T1.</b> The stop then moved
+    to T1 the instant price first reached it. Delaying that
     by 15 minutes to 3 hours, so a pullback right after T1 gets some room, was
     tested against the instant version and against never moving the stop at
     all: every delay tried did worse than both. The instant version wins
     because it locks in T1 before a genuine reversal has any distance to
     travel back toward the original, farther stop; a delay only gives that
     reversal room to do so. Tested and measured 28 Sep 2026, not used &mdash;
-    the stop keeps moving to T1 instantly.</li>
+    the stop kept moving to T1 instantly (since 4 Dec 2026 T1 moves it to the
+    entry price instead; see how-it-works).</li>
    <li><b>Which target the ticket exits at.</b> Tickets exit at T2 today. Priced
     the same way, on the same entries, T3 came out ahead of T2 on every
     measure in both periods &mdash; more total, a better profit factor, and a

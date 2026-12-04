@@ -1521,7 +1521,16 @@ EXIT_AT_TARGET = "T3"
 # REVERTED the same evening: with option prices corrected to the recorder's real ones (pricing.py, honest_retest.py
 # re-run) the steps -596,164 / -65,453 against the fixed stop's -918,157 / -38,579 - the fixed stop no longer better in
 # both periods. The user: "yes revert the rules exit". "fixed" stays available.
-RULES_EXIT = "steps"
+# "breakeven_t1" (the user, 4 Dec 2026: "change the rules"): at T1 the stop moves to the ENTRY and nothing else moves it -
+# no T2 step, no Supertrend trail; the 2-hour breakeven before T1 as before; out at EXIT_AT_TARGET (T3). Live, every T1
+# step since 5 Nov closed its ticket at T1 within minutes (14 of 14 - the option flickers around the level). Measured on
+# 5-minute candles (exit_5m_study.py, six years, the rules as they run, one a day, per lot after costs, to 15 Aug 2025 /
+# held out, the four indices): the step to T1 on the touch -473,265 / -67,975; the stop to entry at T1, out at T3
+# -323,811 / -39,662 - better in both periods; the user's own trail on each 5-minute low after it, -404,026 / -87,980,
+# was not. entry_sweep_study.py (24,960 combinations per index) found this exit better than both others on every index
+# in both periods, taken across every combination. One of five exits tried: a lead, not proof - the rules still lose
+# before Aug 2025 with it. Frozen on the ticket at entry like the others; only the rules' own Indian tickets.
+RULES_EXIT = "breakeven_t1"
 
 # WHEN a target's step moves the stop (the T1 step; the T2 step on a T3 exit): 15 = once the 15-minute candle that
 # touched it has CLOSED; 0 = on the touching tick itself. The user, 13 Oct 2026: "when the stop moves to t1 its
@@ -1809,7 +1818,16 @@ REGIME_OR_REQUIRE_BREAK = False
 # both lose after costs, neither consistently ahead - so this is not a fix for
 # BTC's losses, only the user's preferred setting. The Indian indices are
 # untouched at 1.0.
-MIN_REWARD_RISK_T3 = {"nse_index": 1.0, "crypto": 1.0}
+#
+# The Indian indices to 2.0 on 4 Dec 2026 (the user: "change the rules", after entry_sweep_study.py). Across 24,960
+# combinations of the rules' entry settings per index (six years, one a day, per lot after costs, chosen on the years
+# to 15 Aug 2025 and judged on the year after), a higher bar here was the one setting better on all four indices in
+# both periods: the median combination at 2.0 against 1.0 - Nifty -52,801 / +6,011 vs -150,509 / -40,117, Bank Nifty
+# -43,452 / +26,678 vs -226,060 / -32,316, Sensex -16,448 / +3,519 vs -122,770 / -5,604, Midcap -17,991 / -21,715 vs
+# -5,936 / -40,517 (Midcap's past the exception). The rules as they run with 2.0 and RULES_EXIT "breakeven_t1": -99,599
+# / +18,758 pooled against -468,076 / -74,582 - about a quarter of the trades (807 / 290 against 3,363 / 996). Less
+# loss, not yet a profit before Aug 2025.
+MIN_REWARD_RISK_T3 = {"nse_index": 2.0, "crypto": 1.0}
 
 
 def min_reward_risk_t3(index_key=None):

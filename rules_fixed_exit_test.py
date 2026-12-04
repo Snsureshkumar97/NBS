@@ -47,8 +47,8 @@ def mk(plan="fixed", **kw):
 
 
 print("1. AS IT SHIPS")
-check("config.RULES_EXIT is 'steps' (reverted 28 Oct 2026 - realistic option prices); 'fixed' stays available",
-      config.RULES_EXIT == "steps", config.RULES_EXIT)
+check("config.RULES_EXIT is 'breakeven_t1' since 4 Dec 2026 (rules_breakeven_t1_test.py); 'fixed' stays available",
+      config.RULES_EXIT == "breakeven_t1", config.RULES_EXIT)
 src = open(os.path.join(HERE, "tickets.py")).read()
 check("a new ticket freezes the setting (Indian market only)",
       '"rules_exit": _cfg("RULES_EXIT", "steps") if self.market == "nse_index" else "steps"' in src)

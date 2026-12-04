@@ -31,8 +31,9 @@ for k in ("BTC", "GOLD"):
           and vo.get("min_agree") == 3 and vo.get("max_dissent") == 0 and vo.get("adx") == 25, vo)
     check(f"{k}: one target at 1:1", config.cfd_exit_plan(k) == {"plain_r": 1.0})
 check("room to run at 1:1 on crypto (the ticket gate's reward:risk)", config.MIN_REWARD_RISK_T3["crypto"] == 1.0)
-check("the Indian indices untouched", config.vote_overrides("NIFTY") == {} and config.cfd_exit_plan("NIFTY") is None
-      and config.MIN_REWARD_RISK_T3["nse_index"] == 1.0)
+check("the Indian indices untouched by crypto's settings (their reward:risk is their own 2.0 since 4 Dec 2026)",
+      config.vote_overrides("NIFTY") == {} and config.cfd_exit_plan("NIFTY") is None
+      and config.MIN_REWARD_RISK_T3["nse_index"] == 2.0)
 
 print("2. THE ENGINE ON A BTC READING")
 NO_CHAIN = se.compute_option_chain_signal(None)

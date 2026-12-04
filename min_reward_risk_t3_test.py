@@ -4,8 +4,9 @@ clear this before a trade is issued) went per-market on 30 Sep 2026, at the
 user's request: "change crypto risk reward from 1:1 to 1:2.50." Raised to 2.5
 first, then to 2.0 the same day after crypto_reward_risk_study.py's sweep
 against BTC's own history found 2.5 ranked near the bottom of everything
-swept on raw profit ("change it to 2.0 and deploy"). The Indian indices stay
-at 1.0 throughout - only crypto's value has ever moved. Same shape as
+swept on raw profit ("change it to 2.0 and deploy"). The Indian indices stayed
+at 1.0 until 4 Dec 2026, when they went to 2.0 ("change the rules", after
+entry_sweep_study.py; rules_breakeven_t1_test.py). Same shape as
 config.adx_dx_smoothing()/ADX_DX_SMOOTHING (adx_speed_test.py).
 
 Same day, right after: user - "when does the risk reward says it needs 1x
@@ -39,13 +40,13 @@ def check(name, cond, extra=""):
 
 print("1. THE LOOKUP ITSELF")
 for k in ("NIFTY", "BANKNIFTY", "SENSEX"):
-    check(f"{k} (Indian index) is unchanged at 1.0", config.min_reward_risk_t3(k) == 1.0, config.min_reward_risk_t3(k))
+    check(f"{k} (Indian index) is 2.0 since 4 Dec 2026", config.min_reward_risk_t3(k) == 2.0, config.min_reward_risk_t3(k))
 for k in ("BTC", "GOLD"):
     check(f"{k} (crypto market) is 1.0, the user's value since 3 Oct 2026", config.min_reward_risk_t3(k) == 1.0, config.min_reward_risk_t3(k))
 check("no instrument named means the default market (NSE) - the desktop app and main.py's single-index runs",
-      config.min_reward_risk_t3() == 1.0, config.min_reward_risk_t3())
+      config.min_reward_risk_t3() == 2.0, config.min_reward_risk_t3())
 check("an unknown instrument falls back to the default market's value, not a crash",
-      config.min_reward_risk_t3("NOT_A_REAL_INSTRUMENT") == 1.0)
+      config.min_reward_risk_t3("NOT_A_REAL_INSTRUMENT") == 2.0)
 
 # Sections 2-4 test the PER-MARKET MECHANISM, so they need the two markets to differ.
 # Since 3 Oct 2026 both ship at 1.0 (the user's "back to 1:1"), so crypto is given
@@ -123,7 +124,7 @@ check("no stray dict repr leaked onto the page (the bug this would have been if 
 config.MIN_REWARD_RISK_T3 = _shipped
 
 print("5. TODAY'S SHIPPED VALUES, EXPLICITLY")
-check("nse_index is exactly 1.0", config.MIN_REWARD_RISK_T3["nse_index"] == 1.0)
+check("nse_index is exactly 2.0 (4 Dec 2026)", config.MIN_REWARD_RISK_T3["nse_index"] == 2.0)
 check("crypto is exactly 1.0, the value asked for on 3 Oct 2026 ('back to 1:1')", config.MIN_REWARD_RISK_T3["crypto"] == 1.0)
 
 print("6. THE SIGNAL CARD: A VISIBLE 'TICKET GATE' TILE, NEXT TO 'REWARD : RISK', NOT INSTEAD OF IT")
@@ -142,7 +143,7 @@ check("a missing ratio (no signal yet) shows an em dash, not null or NaN on the 
       'r.ticket_gate_ratio==null?"—"' in tiles_block.replace(" ", ""))
 
 print("7. THE RISK-AND-REWARD TABLE'S OWN NOTE NAMES BOTH GATES NOW, NOT JUST ONE")
-note = SRC[SRC.index("function rrBox("):SRC.index("function rrBox(") + 6000]
+note = SRC[SRC.index("function rrBox("):SRC.index("function rrBox(") + 8000]
 check("the note distinguishes 'x risk' (this table) from BOTH Signal-card tiles, not just the one it used to name",
       "Reward : risk tile" in note and "Ticket gate tile" in note)
 check("it no longer claims the Reward : risk tile alone is 'the check that decides whether a trade is issued at "
