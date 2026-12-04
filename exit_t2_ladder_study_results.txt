@@ -1,0 +1,70 @@
+==========================================================================================================================================================================
+NIFTY   one a day, per lot after costs, reward:risk gate 2.0  (to 15 Aug 2025 | held out)   5-minute walk: 366 trades, fallback to 15-minute 0
+==========================================================================================================================================================================
+   NOW                                            184   38% ₹   -61,739 PF 0.55 DD ₹  70,659 day ₹  -3,224  |   62   47% ₹    +3,326 PF 1.07 DD ₹  15,735 day ₹  -3,593
+   BE_AT_T1                                       184   24% ₹   -45,522 PF 0.69 DD ₹  63,156 day ₹  -3,224  |   62   29% ₹    +3,682 PF 1.07 DD ₹  29,168 day ₹  -3,593
+   LADDER                                         184   26% ₹   -49,958 PF 0.66 DD ₹  64,008 day ₹  -3,224  |   62   35% ₹    +7,548 PF 1.15 DD ₹  23,965 day ₹  -3,593
+                                                   double slippage (0.5%)    half-years in profit  better than BE_AT_T1     Monte Carlo 95% worst drop   closed how
+  NOW                                          ₹   -68,809 | ₹     +137          5 of 13                 6 of 13     ₹   92,492 | ₹   26,196     stop 207, breakeven-close 30, close 9
+  BE_AT_T1                                     ₹   -52,632 | ₹     +491          5 of 13                       -     ₹   86,776 | ₹   33,923     stop 147, target 35, close 34, breakeven-close 30
+  LADDER                                       ₹   -57,057 | ₹   +4,348          4 of 13                 3 of 13     ₹   89,109 | ₹   30,618     stop 160, target 31, breakeven-close 30, close 25
+  VERDICT LADDER vs BE_AT_T1: ₹-4,436 / ₹+3,866 (double slippage ₹-4,425 / ₹+3,856)  ->  NOT better in both periods
+  NOW        average win / loss ₹+1,276 / ₹-1,239  (98 won of 246)
+  BE_AT_T1   average win / loss ₹+2,552 / ₹-1,087  (62 won of 246)
+  LADDER     average win / loss ₹+2,219 / ₹-1,105  (69 won of 246)
+==========================================================================================================================================================================
+BANKNIFTY   one a day, per lot after costs, reward:risk gate 2.0  (to 15 Aug 2025 | held out)   5-minute walk: 366 trades, fallback to 15-minute 0
+==========================================================================================================================================================================
+   NOW                                            164   41% ₹   -36,671 PF 0.78 DD ₹  61,048 day ₹  -4,763  |   90   47% ₹   +17,950 PF 1.24 DD ₹  20,857 day ₹  -4,367
+   BE_AT_T1                                       164   23% ₹   -36,944 PF 0.80 DD ₹  67,149 day ₹  -4,763  |   90   32% ₹   +36,857 PF 1.45 DD ₹  21,766 day ₹  -4,367
+   LADDER                                         164   26% ₹   -26,846 PF 0.85 DD ₹  59,923 day ₹  -4,763  |   90   37% ₹   +39,296 PF 1.49 DD ₹  18,606 day ₹  -4,367
+                                                   double slippage (0.5%)    half-years in profit  better than BE_AT_T1     Monte Carlo 95% worst drop   closed how
+  NOW                                          ₹   -47,949 | ₹   +8,038          4 of 13                 5 of 13     ₹   87,635 | ₹   32,808     stop 214, breakeven-close 34, close 4, target 2
+  BE_AT_T1                                     ₹   -48,222 | ₹  +26,897          6 of 13                       -     ₹  101,581 | ₹   36,352     stop 150, close 38, breakeven-close 34, target 32
+  LADDER                                       ₹   -38,150 | ₹  +29,330          6 of 13                 4 of 13     ₹   93,490 | ₹   34,321     stop 162, breakeven-close 34, target 30, close 28
+  VERDICT LADDER vs BE_AT_T1: ₹+10,097 / ₹+2,439 (double slippage ₹+10,072 / ₹+2,433)  ->  BETTER
+  NOW        average win / loss ₹+2,075 / ₹-1,689  (109 won of 254)
+  BE_AT_T1   average win / loss ₹+3,965 / ₹-1,421  (67 won of 254)
+  LADDER     average win / loss ₹+3,603 / ₹-1,469  (76 won of 254)
+==========================================================================================================================================================================
+SENSEX   one a day, per lot after costs, reward:risk gate 2.0  (to 15 Aug 2025 | held out)   5-minute walk: 268 trades, fallback to 15-minute 1
+==========================================================================================================================================================================
+   NOW                                            171   43% ₹   -25,340 PF 0.77 DD ₹  36,584 day ₹  -3,032  |   36   53% ₹    +1,775 PF 1.08 DD ₹   7,402 day ₹  -2,810
+   BE_AT_T1                                       171   29% ₹    +4,442 PF 1.04 DD ₹  24,481 day ₹  -3,032  |   36   25% ₹    +4,783 PF 1.18 DD ₹  10,038 day ₹  -2,810
+   LADDER                                         171   32% ₹    +6,882 PF 1.06 DD ₹  26,046 day ₹  -3,032  |   36   33% ₹    +6,137 PF 1.24 DD ₹   8,229 day ₹  -2,810
+                                                   double slippage (0.5%)    half-years in profit  better than BE_AT_T1     Monte Carlo 95% worst drop   closed how
+  NOW                                          ₹   -32,019 | ₹     +129          5 of 13                 3 of 13     ₹   58,126 | ₹   17,467     stop 174, breakeven-close 24, close 9
+  BE_AT_T1                                     ₹    -2,311 | ₹   +3,130          6 of 13                       -     ₹   49,473 | ₹   21,226     stop 116, target 34, close 33, breakeven-close 24
+  LADDER                                       ₹      +123 | ₹   +4,481          6 of 13                 5 of 13     ₹   47,116 | ₹   19,886     stop 130, target 32, breakeven-close 24, close 21
+  VERDICT LADDER vs BE_AT_T1: ₹+2,441 / ₹+1,354 (double slippage ₹+2,435 / ₹+1,351)  ->  BETTER
+  NOW        average win / loss ₹+1,195 / ₹-1,181  (93 won of 207)
+  BE_AT_T1   average win / loss ₹+2,640 / ₹-990  (59 won of 207)
+  LADDER     average win / loss ₹+2,339 / ₹-1,026  (67 won of 207)
+==========================================================================================================================================================================
+MIDCPNIFTY   one a day, per lot after costs, reward:risk gate 2.0  (to 15 Aug 2025 | held out)   5-minute walk: 662 trades, fallback to 15-minute 0
+==========================================================================================================================================================================
+   NOW                                            285   42% ₹   -19,089 PF 0.92 DD ₹  54,431 day ₹  -4,709  |  102   39% ₹   -35,416 PF 0.74 DD ₹  40,376 day ₹  -5,276
+   BE_AT_T1                                       285   23% ₹   -26,557 PF 0.90 DD ₹  69,634 day ₹  -4,709  |  102   22% ₹   -25,820 PF 0.82 DD ₹  57,706 day ₹  -5,276
+   LADDER                                         285   27% ₹   -25,649 PF 0.90 DD ₹  69,284 day ₹  -4,709  |  102   23% ₹   -30,460 PF 0.79 DD ₹  57,706 day ₹  -5,276
+                                                   double slippage (0.5%)    half-years in profit  better than BE_AT_T1     Monte Carlo 95% worst drop   closed how
+  NOW                                          ₹   -46,272 | ₹  -47,349          3 of 10                 7 of 10     ₹   83,965 | ₹   85,040     stop 312, breakeven-close 62, close 13
+  BE_AT_T1                                     ₹   -53,722 | ₹  -37,777          3 of 10                       -     ₹  109,668 | ₹   92,910     stop 234, breakeven-close 62, close 54, target 37
+  LADDER                                       ₹   -52,816 | ₹  -42,406          5 of 10                 4 of 10     ₹  105,638 | ₹   95,035     stop 246, breakeven-close 62, close 48, target 31
+  VERDICT LADDER vs BE_AT_T1: ₹+908 / ₹-4,640 (double slippage ₹+906 / ₹-4,629)  ->  NOT better in both periods
+  NOW        average win / loss ₹+2,061 / ₹-1,677  (159 won of 387)
+  BE_AT_T1   average win / loss ₹+4,074 / ₹-1,356  (87 won of 387)
+  LADDER     average win / loss ₹+3,489 / ₹-1,394  (99 won of 387)
+==========================================================================================================================================================================
+ALL FOUR POOLED   one a day, per lot after costs, reward:risk gate 2.0  (to 15 Aug 2025 | held out)   5-minute walk: 1,662 trades, fallback to 15-minute 1
+==========================================================================================================================================================================
+   NOW                                            804   41% ₹  -142,838 PF 0.78 DD ₹ 190,784 day ₹  -9,509  |  290   45% ₹   -12,364 PF 0.96 DD ₹  39,332 day ₹ -12,621
+   BE_AT_T1                                       804   25% ₹  -104,581 PF 0.85 DD ₹ 179,214 day ₹  -9,509  |  290   27% ₹   +19,502 PF 1.06 DD ₹  87,449 day ₹ -12,621
+   LADDER                                         804   27% ₹   -95,571 PF 0.86 DD ₹ 176,703 day ₹  -9,509  |  290   31% ₹   +22,521 PF 1.08 DD ₹  71,083 day ₹ -12,621
+                                                   double slippage (0.5%)    half-years in profit  better than BE_AT_T1     Monte Carlo 95% worst drop   closed how
+  NOW                                          ₹  -195,049 | ₹  -39,045          4 of 13                 5 of 13     ₹  245,658 | ₹  100,823     stop 907, breakeven-close 150, close 35, target 2
+  BE_AT_T1                                     ₹  -156,887 | ₹   -7,259          5 of 13                       -     ₹  245,489 | ₹  108,089     stop 647, close 159, breakeven-close 150, target 138
+  LADDER                                       ₹  -147,900 | ₹   -4,247          5 of 13                 7 of 13     ₹  236,419 | ₹  102,317     stop 698, breakeven-close 150, target 124, close 122
+  VERDICT LADDER vs BE_AT_T1: ₹+9,010 / ₹+3,019 (double slippage ₹+8,988 / ₹+3,011)  ->  BETTER
+  NOW        average win / loss ₹+1,721 / ₹-1,488  (459 won of 1094)
+  BE_AT_T1   average win / loss ₹+3,397 / ₹-1,244  (275 won of 1094)
+  LADDER     average win / loss ₹+2,988 / ₹-1,280  (311 won of 1094)

@@ -7192,8 +7192,10 @@ function ladder(r, tk){
                : [["T1","T1",tg[0],"var(--up)"],["T2","T2",tg[1],"var(--up)"],
                  ["T3","T3",tg[2],"var(--up)"],
                  ["Stop", "Stop" + (tk.fixed_stop ? " · fixed" : "")
-                          + (trailedRung ? (tk.be_at_t1 ? " · at entry (T1 reached)" : ` · trailed to ${trailedRung}`) : "")
-                          + (waitStep ? (tk.be_at_t1 ? ` · to entry at ${waitStep.at}` : ` · to ${waitStep.rung} at ${waitStep.at}`) : ""),
+                          + (trailedRung ? (tk.be_at_t1 ? (trailedRung === "T2" ? " · at T1 (T2 reached)" : " · at entry (T1 reached)")
+                                                        : ` · trailed to ${trailedRung}`) : "")
+                          + (waitStep ? (tk.be_at_t1 ? ` · to ${waitStep.rung === "T2" ? "T1" : "entry"} at ${waitStep.at}`
+                                                     : ` · to ${waitStep.rung} at ${waitStep.at}`) : ""),
                   tk.stop, "var(--down)"]];
     // The chance of reaching each of THIS ticket's frozen levels from where the
     // index is now. The live ladder had it; this branch returned before it, so
@@ -7237,13 +7239,18 @@ function ladder(r, tk){
           + (crypto ? "On BTC these are rough - the calibration was fitted on Nifty trades and has not been checked on Bitcoin."
                     : "Calibrated estimates - against 3,582 past trades the model lands within about four points.");
     }
-    const trailNote = tk.be_at_t1
+    const trailNote = (tk.be_at_t1 && trailedRung === "T2")
+      ? ` T2 was reached, so the stop has moved up to T1: a reversal from here closes the trade at T1, and nothing `
+        + `else moves the stop before ${esc(tk.exit_at||"T3")}.`
+      : tk.be_at_t1
       ? ` T1 was reached, so the stop has moved to the entry price: a reversal from here closes the trade at about `
-        + `break-even, and nothing else moves the stop before ${esc(tk.exit_at||"T3")}.`
+        + `break-even` + (tk.t1_at_t2 ? `; at T2 it moves up to T1` : `, and nothing else moves the stop`)
+        + ` before ${esc(tk.exit_at||"T3")}.`
       : ` The stop shown has already moved up to reflect ${trailedRung} - each rung before `
       + `${esc(tk.exit_at||"T3")} moves the stop there once the 15-minute candle that crossed it has closed, so a `
       + `reversal costs back only to the last rung reached, never all the way to the original stop.`;
-    const waitNote = waitStep ? ` ${esc(waitStep.rung)} was crossed: the stop moves ${tk.be_at_t1 ? "to the entry" : "up to it"} `
+    const waitNote = waitStep ? ` ${esc(waitStep.rung)} was crossed: the stop moves ${
+        tk.be_at_t1 ? (waitStep.rung === "T2" ? "up to T1" : "to the entry") : "up to it"} `
       + `at ${esc(waitStep.at)}, when that 15-minute candle closes - a flicker back under it before then does not close the trade.` : "";
     $("lnote").innerHTML = trl
       ? `TradingView MA rule: once the trade is <b>${num(tk.atr_trail[0], 2)}</b> in profit the stop follows `
@@ -7398,7 +7405,8 @@ function ladder(r, tk){
   const exitIdx0 = {T1: 0, T2: 1, T3: 2}[exitAt] ?? 2;
   if(r.be_at_t1 && exitIdx0 > 0 && rungs.some(x => x[1] != null)){
     note += ` Once a ticket is issued and T1 is reached, the stop moves to the entry price, so a reversal after `
-          + `that closes at about break-even; nothing else moves it before ${esc(exitAt)}.`;
+          + `that closes at about break-even; ` + (r.t1_at_t2 ? `at T2 it moves up to T1; out at ${esc(exitAt)}.`
+                                                              : `nothing else moves it before ${esc(exitAt)}.`);
   } else if(exitIdx0 > 0 && rungs.some(x => x[1] != null)){
     note += ` Once a ticket is issued, the stop moves up to whichever of `
           + `${["T1", "T2"].slice(0, exitIdx0).join(" or ")} is reached before `
@@ -8182,7 +8190,8 @@ function rrBox(r, tk){
         + `so it comes out ahead only if it wins more than <b>${x.be.toFixed(0)}%</b> of the time.`;
     if(waypoints.length && (open ? tk.be_at_t1 : r.be_at_t1)){
       sum += ` That risk is the worst case, though: reach <b>T1</b> first and the stop moves to the entry price, `
-           + `so a reversal after that closes at about break-even - not all the way to ${num(stop, dp)}.`;
+           + `so a reversal after that closes at about break-even - not all the way to ${num(stop, dp)}`
+           + ((open ? tk.t1_at_t2 : r.t1_at_t2) ? `; reach <b>T2</b> and it moves up to T1.` : `.`);
     } else if(waypoints.length){
       sum += ` That risk is the worst case, though: reach <b>${esc(waypoints.map(rw => rw.k).join(" or "))}</b> `
            + `first and the stop moves up to it, so a reversal after that costs back only to there - `
@@ -12434,7 +12443,8 @@ function aiTicketCard(k, t){
   const waitStep = (t.stop_pending || []).slice(-1)[0];
   const rungs = [["Target · exit", target, "var(--up)", (t.hit || {})[exitKey], (t.hit_time || {})[exitKey]],
                  ["Stop" + (t.fixed_stop ? " · fixed" : "")
-                  + (trailedRung ? (t.be_at_t1 ? " · at entry (T1 reached)" : ` · trailed to ${trailedRung}`) : "")
+                  + (trailedRung ? (t.be_at_t1 ? (trailedRung === "T2" ? " · at T1 (T2 reached)" : " · at entry (T1 reached)")
+                                                : ` · trailed to ${trailedRung}`) : "")
                   + (waitStep ? ` · to ${waitStep.rung} at ${waitStep.at}` : ""),
                   t.stop, "var(--down)", t.sl_hit, t.sl_hit_time]];
   const ladder = rungs.map(([name, v, c, done, when]) => {

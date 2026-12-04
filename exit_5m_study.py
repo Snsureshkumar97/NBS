@@ -45,7 +45,8 @@ def walk5(o, h, l, c, mins, last, p0, tr, mode, be_min=120):
     """One trade, a call's view (a put is passed negated). mins[p]: minutes from 09:15 at candle p's start; last[p]:
     the day's last candle. -> (exit level, exit candle, how, T1 touched)."""
     e, t1, t3 = tr["entry"], tr["t1"], tr["t3"]
-    stop, t1_done, be_done = tr["stop"], False, False
+    t2 = tr.get("t2")
+    stop, t1_done, t2_done, be_done = tr["stop"], False, False, False
     use_t3 = mode != "IDEA_NO_T3"
     blk_lo = None
     be_at = mins[p0] + be_min                    # the entry closed at mins[p0]; the 2-hour check at that candle's close
@@ -59,6 +60,9 @@ def walk5(o, h, l, c, mins, last, p0, tr, mode, be_min=120):
             if mode == "NOW":
                 return (t3, p, "target", True) if h[p] >= t3 else (t1, p, "stop", True)
             stop = max(stop, e)
+        if mode == "LADDER" and t1_done and not t2_done and t2 is not None and h[p] >= t2:
+            t2_done = touched = True             # exit_t2_ladder_study.py: at T2 the stop to T1
+            stop = max(stop, t1)
         if use_t3 and t1_done and h[p] >= t3:
             return t3, p, "target", True
         if touched and c[p] < stop:
@@ -149,7 +153,7 @@ def _job(job):
         if tr["side"] == "CE":
             px, p, how, t1d = walk5(o, h, l, c, mins, last, p0, tr, mode)
         else:
-            neg = {k: -tr[k] for k in ("entry", "stop", "t1", "t3")}
+            neg = {k: -tr[k] for k in ("entry", "stop", "t1", "t2", "t3") if tr.get(k) is not None}
             px, p, how, t1d = walk5(-o, -l, -h, -c, mins, last, p0, neg, mode)
             px = -px
         j = int(t15.searchsorted(t5[p], side="right")) - 1

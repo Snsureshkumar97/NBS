@@ -76,9 +76,16 @@ def rules_exit(trade):
 def breakeven_at_t1(trade):
     """config.RULES_EXIT "breakeven_t1" (4 Dec 2026, exit_5m_study.py): at T1 the stop moves to the ENTRY, and nothing
     else moves it - no step at T2, no Supertrend trail; the 2-hour breakeven before T1 as before. Read from the ticket
-    (frozen at entry), so one opened under "steps" keeps the steps. The rules' own Indian tickets only."""
-    return (trade.get("rules_exit") == "breakeven_t1" and (trade.get("system") or "rules") == "rules"
+    (frozen at entry), so one opened under "steps" keeps the steps. The rules' own Indian tickets only.
+    "breakeven_t1_t2" (the user, 4 Dec 2026, exit_t2_ladder_study.py) is the same with one more step: at T2 the stop
+    moves to T1 - see t1_at_t2()."""
+    return (trade.get("rules_exit") in ("breakeven_t1", "breakeven_t1_t2") and (trade.get("system") or "rules") == "rules"
             and not trade.get("ai_reason") and not trade.get("cfd") and not trade.get("plain_exit"))
+
+
+def t1_at_t2(trade):
+    """config.RULES_EXIT "breakeven_t1_t2": breakeven_at_t1()'s plan, and at T2 the stop moves to T1."""
+    return breakeven_at_t1(trade) and trade.get("rules_exit") == "breakeven_t1_t2"
 
 
 def system_allowed(system, index):
@@ -1099,10 +1106,12 @@ class TicketBook:
                 trade["hit_time"][key] = now_ist().strftime("%H:%M:%S")
                 events.append({"kind": "target", "index": book.name, "target": key, "price": price, "level": tv})
                 if tv is not None and i < exit_i and not trade["sl_hit"] and rules_exit(trade):
-                    # RULES_EXIT "breakeven_t1": T1 moves the stop to the entry (never looser than it is); T2 nothing
+                    # RULES_EXIT "breakeven_t1": T1 moves the stop to the entry (never looser than it is); T2 nothing.
+                    # "breakeven_t1_t2": the same, and T2 moves it to T1.
                     level = tv
                     if be1:
-                        level = (trade["entry_ltp"] if trade["use_premium"] else trade["entry_spot"]) if key == "T1" else None
+                        level = ((trade["entry_ltp"] if trade["use_premium"] else trade["entry_spot"]) if key == "T1"
+                                 else targets[0] if key == "T2" and t1_at_t2(trade) and targets else None)
                         level = tighten(trade[sl_field], level) if level is not None else None
                     if level is None:
                         continue
@@ -1225,7 +1234,8 @@ class TicketBook:
             # the last rung whose step had TAKEN EFFECT - a touch whose step was still waiting moved nothing
             trailed_to = next((k for k in reversed(TARGET_KEYS[:exit_i])
                                if k in (trade.get("stepped") or []) or (not step_min and trade["hit"][k])), None)
-            trade["status"] = ("CLOSED — stop-loss hit (at entry, after T1)" if trailed_to and be1
+            trade["status"] = ("CLOSED — stop-loss hit (at T1, after T2)" if be1 and "T2" in (trade.get("stepped") or [])
+                               else "CLOSED — stop-loss hit (at entry, after T1)" if trailed_to and be1
                                else f"CLOSED — stop-loss hit (trailed to {trailed_to})" if trailed_to
                                else "CLOSED — stop-loss hit")
 
@@ -2267,6 +2277,7 @@ class TicketBook:
             "fixed_stop": trade.get("rules_exit") == "fixed" and not rules_exit(trade),
             # RULES_EXIT "breakeven_t1": the page says the stop went to the entry at T1, not "trailed to T1"
             "be_at_t1": breakeven_at_t1(trade),
+            "t1_at_t2": t1_at_t2(trade),
             # a TradingView-rating CFD rule's trail (cfd_rules._apply_tv): [start, gap] in price, and whether it is on
             "atr_trail": trade.get("atr_trail"), "trail_active": bool(trade.get("trail_active")),
             "hit": trade["hit"], "hit_time": trade["hit_time"],

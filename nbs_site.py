@@ -936,6 +936,12 @@ def _stop_plan_text():
     """The rules' stop plan as config.RULES_EXIT sets it - read from config like the two below, so the page never
     promises a plan the server no longer runs."""
     plan = getattr(config, "RULES_EXIT", "steps")
+    if plan == "breakeven_t1_t2":
+        return ("Once a ticket is open its stop only ever moves in its favour: on the Indian indices, when T1 is "
+                "reached the stop moves to the entry price, and when T2 is reached it moves up to T1; out at T3 "
+                "&mdash; a reversal after T1 closes at about break-even, after T2 at T1. In use from 4 Dec 2026: on "
+                "six years of history it lost less than moving the stop up to each target, or to the entry alone, in "
+                "both periods.")
     if plan == "breakeven_t1":
         return ("Once a ticket is open its stop only ever moves in its favour: on the Indian indices, when T1 is "
                 "reached the stop moves to the entry price, and nothing else moves it before the exit target &mdash; "

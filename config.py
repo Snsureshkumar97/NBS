@@ -1530,7 +1530,13 @@ EXIT_AT_TARGET = "T3"
 # was not. entry_sweep_study.py (24,960 combinations per index) found this exit better than both others on every index
 # in both periods, taken across every combination. One of five exits tried: a lead, not proof - the rules still lose
 # before Aug 2025 with it. Frozen on the ticket at entry like the others; only the rules' own Indian tickets.
-RULES_EXIT = "breakeven_t1"
+#
+# "breakeven_t1_t2", the same day before it went live (the user: "can we change after it reaches t2 the stop loss moves
+# to t1 and after it reaches t3 it exit"): at T1 the stop to entry, at T2 up to T1, out at T3. exit_t2_ladder_study.py,
+# the same walk with the reward:risk gate at 2.0, pooled to 15 Aug 2025 / held out: "breakeven_t1" -104,581 / +19,502,
+# this -95,571 / +22,521 - better in both periods, and at double slippage; held-out drawdown 71,083 against 87,449. A
+# small margin (better half-years 7 of 13; Bank Nifty and Sensex better in both periods, Nifty and Midcap in one).
+RULES_EXIT = "breakeven_t1_t2"
 
 # WHEN a target's step moves the stop (the T1 step; the T2 step on a T3 exit): 15 = once the 15-minute candle that
 # touched it has CLOSED; 0 = on the touching tick itself. The user, 13 Oct 2026: "when the stop moves to t1 its

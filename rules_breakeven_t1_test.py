@@ -67,7 +67,8 @@ def run(trade, *prices, st=None):
 
 
 print("1. AS IT SHIPS")
-check("config.RULES_EXIT is 'breakeven_t1' (4 Dec 2026)", config.RULES_EXIT == "breakeven_t1", config.RULES_EXIT)
+check("config.RULES_EXIT is 'breakeven_t1_t2' (4 Dec 2026, exit_t2_ladder_study.py)", config.RULES_EXIT == "breakeven_t1_t2",
+      config.RULES_EXIT)
 for k in ("NIFTY", "BANKNIFTY", "SENSEX", "MIDCPNIFTY"):
     check(f"{k}: the reward:risk gate needs 2.0", config.min_reward_risk_t3(k) == 2.0, config.min_reward_risk_t3(k))
 check("crypto's gate is untouched at 1.0", config.MIN_REWARD_RISK_T3["crypto"] == 1.0, config.MIN_REWARD_RISK_T3)
@@ -148,17 +149,53 @@ check("2.2 to 1 passes", b._reward_hold("NIFTY", rec(25110.0)) is None)
 
 print("9. THE PAGE")
 web = open(os.path.join(HERE, "web_server.py")).read()
-check("the Signal ladder names the stop 'at entry (T1 reached)'", 'tk.be_at_t1 ? " · at entry (T1 reached)"' in web)
+check("the Signal ladder names the stop 'at entry (T1 reached)'", '" · at entry (T1 reached)"' in web and "tk.be_at_t1 ?" in web)
 check("the ticket note says the stop moved to the entry", "so the stop has moved to the entry price" in web)
 check("the reading's note and the reward:risk box say so before a ticket exists",
       "r.be_at_t1 && exitIdx0 > 0" in web and "(open ? tk.be_at_t1 : r.be_at_t1)" in web)
 import feeds
 fsrc = open(os.path.join(HERE, "feeds.py")).read()
-check("the reading carries be_at_t1", '"be_at_t1": (getattr(config, "RULES_EXIT", "steps") == "breakeven_t1"' in fsrc)
+check("the reading carries be_at_t1", '"be_at_t1": (getattr(config, "RULES_EXIT", "steps") in ("breakeven_t1", "breakeven_t1_t2")' in fsrc)
 import nbs_site
 html = nbs_site.how_page()
-check("how-it-works describes the new plan", "when T1 is reached the stop moves to the entry price" in html)
+check("how-it-works describes the new plan", "when T1 is reached the stop moves to the entry price" in html
+      and "when T2 is reached it moves up to T1" in html)
 check("how-it-works shows 2.0 on the Indian indices", "2.0</code> on the Indian indices" in html)
+
+print("10. \"breakeven_t1_t2\" (the user, 4 Dec 2026): AT T1 THE STOP TO ENTRY, AT T2 UP TO T1, OUT AT T3")
+L = "breakeven_t1_t2"
+check("both plans are breakeven_at_t1; only the ladder steps at T2",
+      tickets.breakeven_at_t1(mk(plan=L)) and tickets.t1_at_t2(mk(plan=L)) and not tickets.t1_at_t2(mk()))
+check("not for an AI desk ticket", tickets.t1_at_t2(mk(plan=L, ai_reason="x")) is False)
+b, t = run(mk(plan=L), 106.0)
+check("T1: the stop to the entry (90)", t["premium_sl"] == 90.0 and t.get("stepped") == ["T1"], (t["premium_sl"], t.get("stepped")))
+b, t = run(mk(plan=L), 106.0, 115.0)
+check("T2: the stop up to T1 (105)", t["premium_sl"] == 105.0 and t.get("stepped") == ["T1", "T2"],
+      (t["premium_sl"], t.get("stepped")))
+pub = b._public_trade(t)
+check("the page is told: be_at_t1 and t1_at_t2", pub.get("be_at_t1") is True and pub.get("t1_at_t2") is True,
+      (pub.get("be_at_t1"), pub.get("t1_at_t2")))
+b, t = run(mk(plan=L), 106.0, 115.0, 104.5)
+check("a reversal after T2 closes at T1", t["status"] == "CLOSED — stop-loss hit (at T1, after T2)", t["status"])
+b, t = run(mk(plan=L), 106.0, 89.0)
+check("a reversal after T1 only closes at the entry", t["status"] == "CLOSED — stop-loss hit (at entry, after T1)", t["status"])
+b, t = run(mk(plan=L), 115.0)
+check("T1 and T2 in one tick: the stop is T1", t["premium_sl"] == 105.0 and t["status"] == "OPEN", (t["premium_sl"], t["status"]))
+b, t = run(mk(plan=L), 106.0, 115.0, 121.0)
+check("T3: out in full", t["status"].startswith("CLOSED — T3 hit"), t["status"])
+b, t = run(mk(plan=L, premium=False), 25150.0, 25160.0, st=25130.0)
+check("index ticket: at T2 the stop is T1 (25100) - the Supertrend 25130 still ignored", t["index_sl"] == 25100.0, t["index_sl"])
+b, t = run(mk(plan=L, premium=False, option_type="PE"), 24850.0, 24901.0)
+check("a PE index ticket: T2 (24860) touched, stop to T1 (24900), closed above it",
+      t["index_sl"] == 24900.0 and t["status"] == "CLOSED — stop-loss hit (at T1, after T2)", (t["index_sl"], t["status"]))
+b, t = run(mk(plan="breakeven_t1"), 106.0, 115.0)
+check("the plain breakeven_t1 still does nothing at T2", t["premium_sl"] == 90.0, t["premium_sl"])
+check("the reading flags the ladder", '"t1_at_t2": (getattr(config, "RULES_EXIT", "steps") == "breakeven_t1_t2"' in fsrc)
+check("the Signal ladder names a T2 step 'at T1 (T2 reached)'", '" · at T1 (T2 reached)"' in web)
+_was = config.RULES_EXIT
+config.RULES_EXIT = L
+check("how-it-works describes the ladder when it is on", "when T2 is reached it moves up to T1" in nbs_site.how_page())
+config.RULES_EXIT = _was
 
 print()
 print("FAILED:" if fails else "ALL PASSED", *fails, sep="\n  " if fails else "")
