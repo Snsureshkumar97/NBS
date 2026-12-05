@@ -1,0 +1,52 @@
+========================================================================================================================================================================================================
+OPENING RANGE BREAKOUT, one a day, ATM option of the nearest expiry, per lot after costs   trades / win% / total to 15 Aug 2025 | held out
+========================================================================================================================================================================================================
+
+NIFTY   4,050 settings; made money held out: 25%; in both periods: 10%
+  pasted-like: range 15 tf 5 stop far target 2.0 last 15:00 gap any width any 1227  36% ₹  -243,563 | 317  41% ₹  -73,260   double slip ₹  -284,543 | ₹  -86,276   half-years 2 of 13   MC95 ₹ 459,076 | ₹ 208,309   fails
+  pasted-like: range 15 tf 5 stop mid target 2.0 last 15:00 gap any width any 1227  34% ₹  -192,464 | 317  37% ₹  -68,389   double slip ₹  -233,572 | ₹  -81,418   half-years 5 of 13   MC95 ₹ 357,640 | ₹ 159,758   fails
+  pasted-like: range 15 tf 15 stop far target 2.0 last 15:00 gap any width any 1216  37% ₹  -171,397 | 311  39% ₹  -72,466   double slip ₹  -211,774 | ₹  -85,283   half-years 3 of 13   MC95 ₹ 387,685 | ₹ 202,482   fails
+  CHOSEN ON THE PAST: range 60 tf 15 stop candle target none last 15:00 gap any width wide  502  30% ₹  +143,009 | 139  30% ₹  +10,482   double slip ₹  +125,809 | ₹   +4,931   half-years 9 of 13   MC95 ₹  77,123 | ₹  54,626   PASSES   (tool now ₹-49,958 | ₹+7,548)
+    the 10 best to Aug 2025, held out: +10,482, +13,309, +30,902, +14,089, -6,561, +13,309, -6,561, +14,089, +3,621, -6,561   (median +11,895)
+    (hindsight only - the best held-out setting, not a choice: range 30 tf 15 stop mid target none last 12:30 gap any width wide: -28,914 | +84,310)
+
+BANKNIFTY   4,050 settings; made money held out: 35%; in both periods: 7%
+  pasted-like: range 15 tf 5 stop far target 2.0 last 15:00 gap any width any 1223  36% ₹  -351,052 | 305  44% ₹  -19,029   double slip ₹  -413,631 | ₹  -49,224   half-years 2 of 13   MC95 ₹ 642,178 | ₹ 193,227   fails
+  pasted-like: range 15 tf 5 stop mid target 2.0 last 15:00 gap any width any 1223  34% ₹  -306,593 | 305  40% ₹  +15,699   double slip ₹  -369,283 | ₹  -14,583   half-years 1 of 13   MC95 ₹ 524,110 | ₹ 127,178   fails
+  pasted-like: range 15 tf 15 stop far target 2.0 last 15:00 gap any width any 1205  37% ₹  -301,450 | 298  46% ₹  +12,403   double slip ₹  -362,867 | ₹  -16,992   half-years 3 of 13   MC95 ₹ 602,016 | ₹ 170,437   fails
+  CHOSEN ON THE PAST: range 15 tf 15 stop far target none last 12:30 gap with width wide  250  43% ₹  +164,730 |  72  53% ₹   +1,101   double slip ₹  +151,417 | ₹   -5,731   half-years 6 of 13   MC95 ₹ 107,011 | ₹  85,890   fails   (tool now ₹-26,846 | ₹+39,296)
+    the 10 best to Aug 2025, held out: +1,101, +1,101, -23,243, +6,838, +34,807, -23,243, -18,141, -3,154, +6,838, -24,648   (median -1,027)
+    (hindsight only - the best held-out setting, not a choice: range 15 tf 15 stop mid target none last 15:00 gap any width wide: +111,209 | +146,989)
+
+SENSEX   4,050 settings; made money held out: 27%; in both periods: 6%
+  pasted-like: range 15 tf 5 stop far target 2.0 last 15:00 gap any width any 1226  37% ₹  -303,544 | 313  39% ₹  -44,767   double slip ₹  -344,765 | ₹  -56,553   half-years 2 of 13   MC95 ₹ 523,909 | ₹ 182,851   fails
+  pasted-like: range 15 tf 5 stop mid target 2.0 last 15:00 gap any width any 1226  35% ₹  -188,771 | 313  37% ₹  -36,652   double slip ₹  -230,280 | ₹  -48,458   half-years 3 of 13   MC95 ₹ 359,675 | ₹ 137,264   fails
+  pasted-like: range 15 tf 15 stop far target 2.0 last 15:00 gap any width any 1207  39% ₹  -221,914 | 305  41% ₹  -30,724   double slip ₹  -262,436 | ₹  -42,083   half-years 3 of 13   MC95 ₹ 438,688 | ₹ 165,688   fails
+  CHOSEN ON THE PAST: range 5 tf 15 stop candle target none last 11:00 gap any width narrow  550  26% ₹  +136,788 | 143  30% ₹  +35,788   double slip ₹  +117,438 | ₹  +30,132   half-years 9 of 13   MC95 ₹  97,549 | ₹  56,082   PASSES   (tool now ₹+6,882 | ₹+6,137)
+    the 10 best to Aug 2025, held out: +35,788, +35,455, +28,066, -5,450, -14,816, -10,548, -63,623, -2,381, -14,950, +2,220   (median -3,915)
+    (hindsight only - the best held-out setting, not a choice: range 15 tf 15 stop candle target none last 12:30 gap any width any: +68,289 | +71,720)
+
+MIDCPNIFTY   4,050 settings; made money held out: 15%; in both periods: 14%
+  pasted-like: range 15 tf 5 stop far target 2.0 last 15:00 gap any width any  860  45% ₹  +236,675 | 311  44% ₹ -112,535   double slip ₹  +164,033 | ₹ -147,418   half-years 6 of 10   MC95 ₹ 150,225 | ₹ 284,627   fails
+  pasted-like: range 15 tf 5 stop mid target 2.0 last 15:00 gap any width any  860  41% ₹  +175,661 | 311  40% ₹  -18,569   double slip ₹  +103,171 | ₹  -53,688   half-years 6 of 10   MC95 ₹ 124,349 | ₹ 167,798   fails
+  pasted-like: range 15 tf 15 stop far target 2.0 last 15:00 gap any width any  841  46% ₹  +180,471 | 305  45% ₹ -113,039   double slip ₹  +109,949 | ₹ -147,536   half-years 5 of 10   MC95 ₹ 173,728 | ₹ 275,358   fails
+  CHOSEN ON THE PAST: range 5 tf 15 stop mid target 3.0 last 15:00 gap any width any  867  39% ₹  +347,280 | 314  39% ₹  -58,371   double slip ₹  +273,966 | ₹  -93,615   half-years 7 of 10   MC95 ₹ 105,244 | ₹ 207,495   fails   (tool now ₹-25,649 | ₹-30,460)
+    the 10 best to Aug 2025, held out: -58,371, -42,778, -46,101, -52,898, -42,375, -72,867, -56,858, -152,946, -179,111, -78,089   (median -57,614)
+    (hindsight only - the best held-out setting, not a choice: range 5 tf 5 stop candle target none last 11:00 gap against width narrow: +150,772 | +79,726)
+
+========================================================================================================================================================================================================
+ONE SETTING FOR ALL FOUR   4,050 settings; made money held out pooled: 18%
+  CHOSEN ON THE PAST, pooled: range 60 tf 15 stop candle target none last 15:00 gap any width wide 1777  30% ₹  +385,720 | 532  28% ₹  -35,059   double slip ₹  +301,212 | ₹  -72,907   half-years 8 of 13   MC95 ₹ 283,657 | ₹ 250,757   fails   (tool now ₹-95,571 | ₹+22,521)
+     NIFTY                                                    502  30% ₹  +143,009 | 139  30% ₹  +10,482   double slip ₹  +125,809 | ₹   +4,931   half-years 9 of 13   MC95 ₹  77,123 | ₹  54,626   PASSES   (tool now ₹-49,958 | ₹+7,548)
+     BANKNIFTY                                                478  26% ₹   +34,509 | 128  20% ₹  -69,633   double slip ₹    +9,756 | ₹  -81,957   half-years 6 of 13   MC95 ₹ 167,862 | ₹ 138,547   fails   (tool now ₹-26,846 | ₹+39,296)
+     SENSEX                                                   491  29% ₹  +122,962 | 132  26% ₹   -5,450   double slip ₹  +106,240 | ₹  -10,200   half-years 8 of 13   MC95 ₹  89,223 | ₹  67,945   fails   (tool now ₹+6,882 | ₹+6,137)
+     MIDCPNIFTY                                               306  35% ₹   +85,240 | 133  35% ₹  +29,542   double slip ₹   +59,407 | ₹  +14,320   half-years 7 of 10   MC95 ₹  90,916 | ₹  65,099   PASSES   (tool now ₹-25,649 | ₹-30,460)
+
+MEDIAN OVER ALL SETTINGS, POOLED, BY EACH KNOB (to 15 Aug 2025 | held out)
+  R      5: -209,755 | -92,586   15: -189,518 | -86,856   30: -199,232 | -71,640   45: -148,139 | -65,533   60: -118,977 | -71,724
+  tf     5: -187,384 | -84,937   15: -153,507 | -69,448
+  stop   candle: -152,801 | -72,799   far: -176,102 | -109,691   mid: -189,440 | -63,707
+  tgt    0.0: -15,782 | -53,579   1.0: -265,403 | -85,947   1.5: -224,966 | -83,479   2.0: -191,842 | -79,283   3.0: -136,282 | -71,858
+  last   11:00: -115,862 | -74,052   12:30: -192,594 | -71,622   15:00: -206,444 | -84,702
+  gapf   against: -148,938 | -34,592   any: -251,065 | -124,985   with: -148,792 | -96,887
+  width  any: -266,737 | -119,084   narrow: -236,260 | -89,798   wide: -20,254 | -19,177
