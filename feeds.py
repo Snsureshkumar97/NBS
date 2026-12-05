@@ -772,6 +772,18 @@ class Feed:
                     lambda kind, trade: self.live.on_ticket_event(kind, trade, source="ai"))
         # The big candle's reading per index (big_candle.py), for the home pane - its tickets are this book's own
         self.bc_readings = {}
+        # The Nifty opening range breakout on paper (orb_paper.py; the user, 5 Dec 2026: "build nifty orb on paper"), in a
+        # book of its own with no listener at all - it can never reach live orders, and never holds an index's slot.
+        self.orb = None
+        if self.tickets.path and self.market == "nse_index":
+            try:
+                import orb_paper
+                self.orb = orb_paper.PaperDesk(self)
+                # No fresh_price hook: the feed's (_fresh_premium) answers only for the contract the ENGINE suggests, so
+                # an ORB on another strike or side would wait for a price that never comes. Frozen from the chain.
+            except Exception as exc:
+                self.orb = None
+                print(f"[feeds] ORB paper desk not started: {type(exc).__name__}: {exc}", file=sys.stderr)
 
         # The live price feed. Polling REST every thirty seconds can only ever
         # show a snapshot up to thirty seconds stale, and asking faster gets
@@ -1265,6 +1277,11 @@ class Feed:
                     if self.ai is not None:
                         try:
                             self.ai.book.close_all_at_bell()
+                        except Exception:
+                            pass
+                    if self.orb is not None:          # it leaves at 15:15 itself; this only catches a missed one
+                        try:
+                            self.orb.book.close_all_at_bell()
                         except Exception:
                             pass
                     self.bell_closed = True
@@ -2384,6 +2401,12 @@ class Feed:
                     self.ai.track(name, rec)
                 except Exception as exc:
                     self._note_fault(f"{name} ai tickets", f"{type(exc).__name__}: {exc}")
+            # The Nifty ORB on paper (orb_paper.py): its own book, a copy of the reading - never this book's slot.
+            if self.orb is not None:
+                try:
+                    self.orb.step(name, rec)
+                except Exception as exc:
+                    self._note_fault(f"{name} orb paper", f"{type(exc).__name__}: {exc}")
             with self.lock:
                 entry = self.state["indices"].get(name)
                 if entry is None:
@@ -2402,13 +2425,17 @@ class Feed:
         self._bot_watch()
 
     def _ai_prices(self):
-        """The AI desk's open paper tickets, priced on the tick like any other."""
-        if self.ai is None:
-            return
-        try:
-            self.ai.price_tick()
-        except Exception as exc:
-            self._note_fault("ai prices", f"{type(exc).__name__}: {exc}")
+        """The AI desk's open paper tickets, priced on the tick like any other - and the ORB's paper ticket."""
+        if self.ai is not None:
+            try:
+                self.ai.price_tick()
+            except Exception as exc:
+                self._note_fault("ai prices", f"{type(exc).__name__}: {exc}")
+        if getattr(self, "orb", None) is not None:
+            try:
+                self.orb.price_tick()
+            except Exception as exc:
+                self._note_fault("orb prices", f"{type(exc).__name__}: {exc}")
 
     def _bot_watch(self):
         """Check open tickets for the events the Market Bot reports on, and
@@ -2892,6 +2919,10 @@ class Feed:
                                   and not self.tickets.rules_only() else None)
         except Exception:
             snap["big_candle"] = None
+        try:
+            snap["orb"] = self.orb.public() if getattr(self, "orb", None) is not None else None
+        except Exception:
+            snap["orb"] = None
         # Each of the session's recently closed tickets says whether it was a real order.
         live_ids = set(snap["paper_pnl"].get("live_ids") or ())
         ses = snap.get("session")

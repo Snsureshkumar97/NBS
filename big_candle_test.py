@@ -168,7 +168,7 @@ web = open(os.path.join(HERE, "web_server.py")).read()
 check("the feed: on an index switched on, every reading offers the big candle to the book itself, and publishes it",
       'self.tickets.big_candle_for(name) == "on"' in src and "self.tickets.consider_big_candle(" in src
       and "big_candle.apply(rec, bev, name, avoid_strikes=self._avoid_strikes(name))" in src
-      and "big_candle.summary(self.bc_readings, self.tickets)" in src and "PaperDesk" not in src)
+      and "big_candle.summary(self.bc_readings, self.tickets)" in src and "big_candle.PaperDesk" not in src)
 check("the page: the switch in Trade settings, the Dashboard section, the state", 'select data-bigc=' in web
       and "function bigCandleDash(s, order)" in web and '"big_candle": snap.get("big_candle")' in web
       # its own slot on the home pane, outside #kdash (hidden on a phone)

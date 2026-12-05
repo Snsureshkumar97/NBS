@@ -766,6 +766,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             "positions_today": snap.get("positions_today"),
             # the big candle (big_candle.py) - its switches, readings, open big-candle tickets and their record
             "big_candle": snap.get("big_candle"),
+            # the Nifty ORB on paper (orb_paper.py) - today's reading, its open paper ticket and its record
+            "orb": snap.get("orb"),
             "events": snap.get("events") or [],
             # Only whether it is on and a counter - the page fetches the updates
             # themselves from /api/marketbot when the counter moves.
@@ -5838,6 +5840,7 @@ button.mgroup:hover{color:var(--ink-2)}
   <div class="sessnote" id="sessnote"></div>
   <div class="kdash" id="kdash"></div>
   <div class="bcdash" id="bcdash"></div>
+  <div class="bcdash" id="orbdash"></div>
   <div class="hsec">
    <h2 class="htitle">Global markets</h2>
    <p class="hsub">Where the wider market is sitting, before you look at a single
@@ -11677,6 +11680,46 @@ function bigCandleDash(s, order){
     + (td.closed ? ` &middot; today ${esc(money(td.net))}` : "") + `.</p>` + rows;
 }
 
+// THE NIFTY ORB, ON PAPER (orb_paper.py; the user, 5 Dec 2026: "build nifty orb on paper and restart"): today's
+// opening range and whether it is a wide day, the breakout once it closes, the open paper ticket, and the record so far.
+// Paper only - its book has no listener, so it never places a real order. Its own slot on the home pane (#orbdash),
+// outside #kdash, so a phone shows it too.
+function orbDash(s){
+  const o = s && s.orb;
+  if(!o || !o.by_index) return "";
+  const rec = o.record || {}, td = o.today || {};
+  const isOpen = tk => !!(tk && (tk.status === "OPEN" || tk.open));
+  const col = v => v > 0 ? "var(--up)" : v < 0 ? "var(--down)" : "var(--ink-2)";
+  const say = r => {
+    const f = r.first;
+    if(f) return `today's breakout: the ${esc(f.at)} close, ${f.side > 0 ? "above the range - a call" : "below the range - a put"}`;
+    return esc(r.why || "waiting for today's opening range");
+  };
+  const rangeLine = r => r.range_high == null ? "" :
+    `<span class="bc-say">Range ${num(r.range_low, 2)}&ndash;${num(r.range_high, 2)}`
+    + (r.wide == null ? "" : ` &middot; ${r.wide ? "wide day" : "narrow day"}`
+       + (r.ratio != null && r.median != null ? ` (${num(r.ratio, 2)} of the usual day, median ${num(r.median, 2)})` : ""))
+    + `</span>`;
+  const rows = (o.order || Object.keys(o.by_index)).filter(k => o.by_index[k]).map(k => {
+    const r = o.by_index[k], tk = r.ticket, open = isOpen(tk);
+    return `<div class="bc-row"><b class="bc-k">${esc(k)}</b>`
+      + `<span class="bc-res" style="color:${open ? col(tk.pnl) : "var(--ink-3)"}">${open ? esc(money(tk.pnl || 0)) : "no trade open"}</span>`
+      + `<span class="bc-say">${say(r)}</span>` + rangeLine(r)
+      + (open ? `<span class="bc-trade">${tk.strike != null ? esc(String(tk.strike)) + " " : ""}${esc(tk.option_type || "")} &middot; `
+                + `${num(tk.entry, 2)}${tk.now != null ? ` &rarr; ${num(tk.now, 2)}` : ""}`
+                + `${tk.stop != null ? ` &middot; stop ${num(tk.stop, 2)}` : ""} &middot; out at 15:15</span>` : "")
+      + `</div>`;
+  }).join("");
+  const won = rec.closed ? ` &middot; ${rec.wins} won` : "";
+  return `<div class="bc-h">Nifty ORB &middot; paper</div>`
+    + `<p class="bc-sub">The first hour's range (09:15&ndash;10:15), then the first 15-minute close beyond it up to 15:00, `
+    + `only on a wider-than-usual day; stop at that candle's other end, no target, out at 15:15, one a day. `
+    + `Paper only - never a real order. `
+    + `So far: <b>${rec.closed || 0}</b> closed${won}, <b style="color:${col(rec.net || 0)}">${esc(money(rec.net || 0))}</b>`
+    + (td.closed ? ` &middot; today ${esc(money(td.net))}` : "") + `.</p>`
+    + (o.history_error ? `<p class="bc-sub">History for the wide-day check: ${esc(o.history_error)}</p>` : "") + rows;
+}
+
 // GATE TRACKS (the user, 16 Oct 2026, after AITOS's "gate tracks" screen: "yes" to drawing the tool's own checks that
 // way). One track per index: the checks the tool applies before a ticket, in its order - the reading's own (the rules'
 // votes, ADX, room and reward:risk, or a Trend Rider / TradingView rule's conditions), then the ticket's own hold and the
@@ -12181,6 +12224,12 @@ function homeDraw(s){
   if(bce && s){
     const b = bigCandleDash(s, s.order || Object.keys(s.indices || {}));
     if(bce._h !== b){ bce._h = b; bce.innerHTML = b; }
+  }
+  // the Nifty ORB on paper (5 Dec 2026) - its own slot as well, phone too
+  const orbe = $("orbdash");
+  if(orbe && s){
+    const b = orbDash(s);
+    if(orbe._h !== b){ orbe._h = b; orbe.innerHTML = b; }
   }
   const g = $("gmk");
   if(g && MKT_ROWS){
