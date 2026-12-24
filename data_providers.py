@@ -1749,6 +1749,18 @@ class KiteStreamer:
         with self._lock:
             return self._prices.get(int(token))
 
+    def chart_snapshot(self, token):
+        """Read one index tick and its candle atomically. at is socket receipt time."""
+        if token is None:
+            return None
+        token = int(token)
+        with self._lock:
+            at = self._price_at.get(token)
+            if at is None:
+                return None
+            return {"at": at, "price": self._prices.get(token),
+                    "bar": dict(self._bars.get(token) or {})}
+
     def price_age(self, token):
         """Seconds since this token's OWN last tick, or None before its first - a token's last price can sit in
         _prices long after its stream moved on (feeds._fresh_premium)."""

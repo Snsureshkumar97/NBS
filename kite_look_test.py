@@ -324,10 +324,10 @@ class El {
 const tab = (t, txt) => { const b = new El("button", "tab", {tab: t}); b.childNodes = [{nodeType: 1, textContent: ""}, {nodeType: 3, textContent: txt}]; return b; };
 const bar = new El("nav", "menu"); bar.id = "tabs";
 const home = tab("home", "Home"); bar.appendChild(home);
-["signal", "chart", "tradingview", "chain", "watchlist", "journal", "marketbot", "aidesk"].forEach(t => bar.appendChild(tab(t, t)));
+["positions", "tradeset", "signal", "chart", "tradingview", "chain"].forEach(t => bar.appendChild(tab(t, t)));
 const groups = {};
-["market", "analysis", "research"].forEach(g => { const grp = new El("div", "mgrp", {grp: g, open: "false"}); const tg = new El("button", "mgroup mtoggle"); const it = new El("div", "mgrp-items");
-  grp.appendChild(tg); grp.appendChild(it); it.appendChild(tab(g + "1", g + " page")); bar.appendChild(grp); groups[g] = grp; });
+["tools", "market", "analysis", "research"].forEach(g => { const grp = new El("div", "mgrp", {grp: g, open: "false"}); const tg = new El("button", "mgroup mtoggle"); const it = new El("div", "mgrp-items");
+  grp.appendChild(tg); grp.appendChild(it); if(g === "tools") ["watchlist","journal","marketbot","aidesk"].forEach(t => it.appendChild(tab(t,t))); else it.appendChild(tab(g + "1", g + " page")); bar.appendChild(grp); groups[g] = grp; });
 const a1 = new El("a", "tab"), a2 = new El("a", "tab"); bar.appendChild(a1); bar.appendChild(a2); bar.appendChild(tab("admin", "Admin"));
 const looksw = new El("div", "looksw"), foot = new El("div", "sidefoot");
 const docL = {};
@@ -340,7 +340,7 @@ const addEventListener = (ev, f) => { (winL[ev] = winL[ev] || []).push(f); };
 const matchMedia = q => ({matches: @@WIDE@@});
 const api = new Function("document", "matchMedia", "$", "TAB_LABEL", "addEventListener", "bar", "groups",
   """ + __import__("json").dumps("") + r""" + %s + "\n" + %s + "\nreturn {navGroup, KITE_NAV};");
-""" % (__import__("json").dumps(SRC[k0:k1]), __import__("json").dumps(SRC[n0:n1]))
+""" % (__import__("json").dumps(SRC[k0:k1]), __import__("json").dumps("const INDIA_CHARTS=true;\n"+SRC[n0:n1]))
     def run_case(look, wide):
         return prog.replace("@@LOOK@@", '"' + look + '"').replace("@@WIDE@@", "true" if wide else "false") + r"""
 const out = (() => { try { return api(document, matchMedia, $, TAB_LABEL, addEventListener, bar, groups); } catch(e){ return {err: e.message + "\n" + e.stack}; } })();
@@ -379,10 +379,10 @@ console.log(JSON.stringify({afterPickingAPage: open(groups.market)}));
     ok_run = r.returncode == 0 and bool(res)
     check("the top bar's own code, run for real on a copy of the menu's structure: it runs", ok_run, ((r.stdout or "") + (r.stderr or ""))[-600:])
     if ok_run:
-        check("the used-most pages stay on the bar, in order, with the three groups and More after them",
-              res["top"][:6] == ["home", "signal", "chart", "chain", "journal", "aidesk"] and res["top"][6:] == ["market", "analysis", "research", "more"], res["top"])
-        check("More holds the rest - TradingView, Watchlist, Ask TradePicker, the two account links, Admin - and the theme switch and sign-out",
-              res["moreItems"] == ["tradingview", "watchlist", "marketbot", "a.tab", "a.tab", "admin", "div.looksw", "div.sidefoot"], res["moreItems"])
+        check("the used-most pages stay on the bar, in order, with the four groups and More after them",
+              res["top"][:6] == ["home", "positions", "tradeset", "signal", "chart", "chain"] and res["top"][6:] == ["tools", "market", "analysis", "research", "more"], res["top"])
+        check("More holds TradingView, the two account links, Admin - and the theme switch and sign-out",
+              res["moreItems"] == ["tradingview", "a.tab", "a.tab", "admin", "div.looksw", "div.sidefoot"], res["moreItems"])
         check("Home is called Dashboard, on the bar and in the phone's title", res["homeText"] == "Dashboard" and res["label"] == "Dashboard")
         check("a dropdown is not opened by the page you are on living in it", res["openedByPage"] is False)
         check("...it opens when clicked", res["openedByClick"] is True)
@@ -402,7 +402,7 @@ console.log(JSON.stringify({openByPage: groups.market.dataset.open === "true"}))
         check(f"a phone leaves the menu alone: same buttons in the same places, no More, Home still Home, "
               "and a group still opens for the page you are on",
               r.returncode == 0 and res2.get("kite") is False and "more" not in res2.get("top", []) and res2.get("homeText") == "Home"
-              and res2.get("openByPage") is True and res2["top"][:3] == ["home", "signal", "chart"], (res2, (r.stderr or "")[-200:]))
+              and res2.get("openByPage") is True and res2["top"][:7] == ["home", "positions", "tradeset", "signal", "chart", "tradingview", "chain"], (res2, (r.stderr or "")[-200:]))
 
 
 print("7. THE TWELVE UPGRADES (25 Sep 2026, 'do all'): the left column, the Signal page's order, the Dashboard")

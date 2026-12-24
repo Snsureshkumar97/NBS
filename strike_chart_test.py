@@ -196,6 +196,11 @@ import bot_data
 check("Ask TradePicker's and the AI desk's option-chart lookup returns the whole response, so the live block reaches them",
       "return d" in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "bot_data.py")).read().split("def _option_chart(")[1][:900])
 
+for invalid in ([None, float("inf"), -1], [0, float("nan"), "bad"]):
+    web_server.Handler._OPT_CACHE.clear()
+    data, _, _ = call("NIFTY/23100/PE", provider=FakeProvider(rows=BARS.assign(volume=invalid)))
+    check("missing or invalid volume remains a gap", [b[5] for b in data["candles"]] == [None]*3)
+
 feeds.for_user = _real_for_user
 print("STRIKE CHART TEST PASSED" if not fails else f"STRIKE CHART TEST FAILED: {fails}")
 sys.exit(1 if fails else 0)

@@ -105,10 +105,11 @@ else:
     lines = SRC.splitlines()
     pick = lambda start: next(l for l in lines if l.startswith(start))
     page = "\n".join([pick("const esc=s=>"), pick("const num=(v,d=2)=>"), lines[lines.index(pick("const num=(v,d=2)=>")) + 1],
-                      pick("const CH_VIEW = "), pick("const IST_S = "),
+                      pick("const INDIA_CHARTS = "), pick("const CH_VIEW = "), pick("const IST_S = "), pick("const OC_STEP = "),
+                      SRC[SRC.index("function rangeContext("):SRC.index("function ocMerge(")],
                       "const CH = {key:null, data:null, at:0, pinned:true};",
                       SRC[SRC.index("const LWC = {"):SRC.index("};", SRC.index("const LWC = {")) + 2]]
-                     + [fn(n) for n in ("ccySym", "ccyLocale", "money", "openTicketFor", "ticketPnl", "onColour", "chBadge",
+                     + [fn(n) for n in ("selectedSpot", "ccySym", "ccyLocale", "money", "openTicketFor", "ticketPnl", "onColour", "chBadge",
                                         "chBar", "chLine", "chLevels", "chWiden", "chColours", "chBuild", "chFill",
                                         "chLevelsApply", "chView", "chartZoom", "chartReset", "chKite", "chLegend",
                                         "chKeys", "chartDraw")])
@@ -127,6 +128,7 @@ const LOG = [];
 let RANGE = {from: 0, to: 0}, TIMES = null;
 function Series(kind, pane){
   return {kind, pane, data: [], lines: [],
+    attachPrimitive(p){ this.primitive = p; }, priceScale(){ return {applyOptions(){}}; },
     setData(d){ this.data = d.slice(); LOG.push(["setData", kind]); },
     update(b){ const last = this.data[this.data.length - 1];
                if(last && b.time < last.time) throw new Error("older than the last bar");

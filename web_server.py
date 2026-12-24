@@ -559,14 +559,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 # it decides the instruments, the feed, the ticket book and the
                 # currency everything is quoted in. A session that predates the
                 # chooser has none, so it is asked once and carries on.
-                if not self._current_market():
+                market = self._current_market()
+                if not market:
                     markets = _available_markets()
                     if len(markets) == 1:
+                        market = markets[0]
                         accounts.set_session_market(
-                            self._cookie(self.SESSION_COOKIE), markets[0])
+                            self._cookie(self.SESSION_COOKIE), market)
                     else:
                         return self._redirect("/market")
-                return self._send(PAGE)
+                return self._send(PAGE if market == "nse_index" else OTHER_MARKET_PAGE)
             if path == "/market":
                 return self._market_page()
             if path == "/review":
@@ -2290,6 +2292,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         k = (qs.get("k") or [""])[0].upper()
         if k in (config.instruments_in(market) if market else ()):
             payload["reading"] = feed.reading(k, (qs.get("at") or [None])[0])
+            if market == "nse_index":
+                stream = getattr(feed, "streamer", None)
+                if hasattr(stream, "chart_snapshot"):
+                    sample = stream.chart_snapshot(feed.tokens.get(k))
+                    if sample:
+                        payload["chart"] = dict(sample, index=k, asof=time.time())
         ai = getattr(feed, "ai", None)
         if ai is not None:
             # Each open AI ticket's live premium and P&L, so the AI trades tab
@@ -2509,7 +2517,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return None
         now = time.time()
         age = (now - q["at"]) if q.get("at") else None
-        return {"ltp": q["ltp"], "bid": q.get("bid"), "ask": q.get("ask"), "oi": q.get("oi"),
+        return {**({"received": q.get("at")} if market == "nse_index" else {}),
+                "ltp": q["ltp"], "bid": q.get("bid"), "ask": q.get("ask"), "oi": q.get("oi"),
                 "age": round(age, 1) if age is not None else None,
                 "live": bool(age is not None and age < 15.0), "t": int(now), "source": q.get("source")}
 
@@ -2596,21 +2605,37 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 "error": f"The venue did not return this contract's history: {exc}"}),
                 "application/json")
 
+        import math
         bars = []
         for row in (df.itertuples(index=False) if df is not None and len(df) else []):
             try:
                 o, h, l, c = float(row.open), float(row.high), float(row.low), float(row.close)
             except (TypeError, ValueError):
                 continue
-            if any(v != v for v in (o, h, l, c)):
+            if market != "nse_index":
+                if any(v != v for v in (o, h, l, c)):
+                    continue
+                ts = row.ts
+                bars.append([ts.isoformat() if hasattr(ts, "isoformat") else str(ts),
+                             o, h, l, c, (float(row.volume) if getattr(row, "volume", None) is not None else None)])
+                continue
+            if not all(math.isfinite(v) for v in (o, h, l, c)):
                 continue
             ts = row.ts
+            try:
+                volume = float(row.volume)
+            except (TypeError, ValueError, AttributeError):
+                volume = None
+            if volume is not None and (not math.isfinite(volume) or volume <= 0):
+                volume = None
             bars.append([ts.isoformat() if hasattr(ts, "isoformat") else str(ts),
-                         o, h, l, c, (float(row.volume) if getattr(row, "volume", None) is not None else None)])
+                         o, h, l, c, volume])
 
         payload = {"index": key, "strike": strike, "option_type": side,
                    "expiry": expiry, "interval": tf, "candles": bars,
                    "token": int(token) if str(token).isdigit() else str(token)}
+        if market == "nse_index":
+            payload["market"] = market
         # If the open ticket IS this contract, its frozen premium levels belong
         # on the chart - that is what the trade is actually being judged against.
         try:
@@ -2694,6 +2719,22 @@ class Handler(http.server.BaseHTTPRequestHandler):
             with self._STRIKE_LIVE_LOCK:
                 self._STRIKE_LIVE_BUSY.discard(ck)
 
+    @staticmethod
+    def _indian_history(feed, key):
+        """Fetched bars only. The analysis frame may end in a partial socket bar."""
+        import pandas as pd
+        with feed.lock:
+            deep = feed.hist.get(key)
+            recent = feed.base_df.get(key)
+        if recent is None or recent.empty:
+            return deep
+        if deep is None or deep.empty:
+            return recent
+        # Preserve the scroll-back window and prefer the shorter REST refresh
+        # on overlap. Neither cache nor the signal frame is modified.
+        combined = pd.concat([deep, recent])
+        return combined[~combined.index.duplicated(keep="last")].sort_index()
+
     def _candles(self, user, key, qs=None):
         """The bars themselves, as JSON, for the interactive chart.
 
@@ -2722,6 +2763,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 df = alt
             else:
                 tf = "15m"
+        if (tf == "15m" and getattr(feed, "market", None) == "nse_index"
+                and (qs or {}).get("history") == ["fetched"]):
+            df = self._indian_history(feed, key)
         if df is None or len(df) < 2:
             return self._send(json.dumps({"candles": [], "index": key}),
                               "application/json")
@@ -2830,6 +2874,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         payload = {
             "index": key,
             "interval": tf,
+            **({"market": "nse_index"} if getattr(feed, "market", None) == "nse_index" else {}),
             "candles": bars,
             "ema_fast": ema_fast, "ema_slow": ema_slow, "vwap": vwap,
             "ema_fast_len": config.EMA_FAST, "ema_slow_len": config.EMA_SLOW,
@@ -3270,7 +3315,7 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 _OI_BASE = {}
 _OI_BASE_AT = {}
 
-PAGE = r"""<!doctype html>
+_PAGE_TEMPLATE = r"""<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -4317,7 +4362,10 @@ table.scr .todaytag{font-size:12px;font-weight:500;color:var(--accent);margin-le
    chart keeps its scroll and the chain keeps its place in the strikes. */
 /* The menu moved into the sidebar, so the sections area is just the panes. */
 .sections{display:block;margin-top:16px}
+@@INDIA@@
+@@OTHER@@
 .tabs-legacy{display:none}
+@@END@@
 
 /* ---------- home ---------- */
 .hsec{margin:0 0 26px}
@@ -4773,7 +4821,22 @@ table.chain td.oi .oiv{position:relative}
 .ochd .sp{margin-left:auto;display:flex;gap:6px;align-items:center;flex:none}
 .ochd .oclive{color:var(--ink-2);font-variant-numeric:tabular-nums}
 .ocpnl{font-weight:650;font-size:12px;padding:3px 10px;border-radius:7px;white-space:nowrap}
+@@INDIA@@
+.chartcontext{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:9px 12px;
+  font-size:12px;line-height:1.55;font-variant-numeric:tabular-nums;color:var(--ink-2);
+  background:var(--raised);border-block:1px solid var(--bd-soft)}
+.chartcontext strong{color:var(--ink);font-weight:600}
+.oc .ocbox{max-height:94dvh;overflow:auto}
+.ochd,.ochd .sp{flex-wrap:wrap}
+.ochd .sp{max-width:100%}
+@@OTHER@@
+@@END@@
 .occv{display:block;width:100%;height:330px;background:var(--bg);cursor:crosshair}
+@@INDIA@@
+.ocnote:empty{display:none}
+.chartctl{flex-wrap:wrap;max-width:100%}
+@@OTHER@@
+@@END@@
 .ocnote{padding:9px 14px;font-size:12px;color:var(--ink-3);border-top:1px solid var(--bd)}
 .lbtn.ocbtn{font-size:12px;padding:3px 10px;border-radius:999px;font-weight:650}
 @media(max-width:720px){.occv{height:250px}.ochd{padding:10px}}
@@ -5668,6 +5731,10 @@ button.mgroup:hover{color:var(--ink-2)}
     <button class="lbtn ocbtn" id="occlose" type="button">Close</button>
    </div>
   </div>
+@@INDIA@@
+  <div class="chartcontext"><strong id="ocstatus"></strong><span id="occontext"></span></div>
+@@OTHER@@
+@@END@@
   <div class="occv" id="occv" role="img" aria-label="Candlestick chart of this contract's premium, moving with its live price"></div>
   <div class="ocnote" id="ocnote"></div>
  </div>
@@ -5692,10 +5759,21 @@ button.mgroup:hover{color:var(--ink-2)}
   <button class="tab" data-tab="chart" role="tab" type="button"><i><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h16"/><path d="M5 15l4-4 3 3 6-7"/></svg></i>Chart</button>
   <button class="tab" data-tab="tradingview" role="tab" type="button"><i><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 14l3-4 3 3 4-6"/></svg></i>TradingView</button>
   <button class="tab" data-tab="chain" role="tab" type="button"><i><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 4v16M4 10h16M4 15h16"/></svg></i>Option chain</button>
+@@INDIA@@
+  <div class="mgrp" data-grp="tools">
+   <button class="mgroup mtoggle" type="button" aria-expanded="true">Tools<span class="chev"><svg class="ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></button>
+   <div class="mgrp-items">
+@@OTHER@@
+@@END@@
   <button class="tab" data-tab="watchlist" role="tab" type="button"><i><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6l-5.4 2.9 1.2-6-4.5-4.2 6.1-.7z"/></svg></i>Watchlist</button>
   <button class="tab" data-tab="journal" role="tab" type="button"><i><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M5 17a3 3 0 013-3h11"/></svg></i>Journal</button>
   <button class="tab" data-tab="marketbot" role="tab" type="button"><i><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 20l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/></svg></i>Ask TradePicker<b class="botdot" id="botdot" hidden></b></button>
   <button class="tab" data-tab="aidesk" role="tab" type="button"><i><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="7" width="14" height="12" rx="2"/><path d="M12 3v4M9 12h.01M15 12h.01M9 16h6"/></svg></i>AI trades</button>
+@@INDIA@@
+   </div>
+  </div>
+@@OTHER@@
+@@END@@
   <div class="mgrp" data-grp="market">
    <button class="mgroup mtoggle" type="button" aria-expanded="true">Market<span class="chev"><svg class="ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></button>
    <div class="mgrp-items">
@@ -5827,6 +5905,8 @@ button.mgroup:hover{color:var(--ink-2)}
  </div>
 
  <div class="sections">
+@@INDIA@@
+@@OTHER@@
  <nav class="tabs-legacy" hidden aria-hidden="true">
   <button class="tab on" data-tab="chart" role="tab" type="button">Chart</button>
   <button class="tab" data-tab="chain" role="tab" type="button">Option chain</button>
@@ -5834,6 +5914,7 @@ button.mgroup:hover{color:var(--ink-2)}
   <button class="tab" data-tab="news" role="tab" type="button">News</button>
   <button class="tab" data-tab="record" role="tab" type="button">Record</button>
  </nav>
+@@END@@
  <div class="panes">
 
  <section class="pane on" data-pane="home">
@@ -5843,8 +5924,11 @@ button.mgroup:hover{color:var(--ink-2)}
   <div class="bcdash" id="orbdash"></div>
   <div class="hsec">
    <h2 class="htitle">Global markets</h2>
+@@INDIA@@
+@@OTHER@@
    <p class="hsub">Where the wider market is sitting, before you look at a single
     strike. These are the same levels that scroll across the top.</p>
+@@END@@
    <div class="gmk" id="gmk"></div>
   </div>
   <div class="welcome">
@@ -5984,6 +6068,10 @@ button.mgroup:hover{color:var(--ink-2)}
     </div>
     </div>
     <div class="chartkeys" id="cvkeys"></div>
+@@INDIA@@
+  <div class="chartcontext"><strong id="cvstatus"></strong><span id="cvcontext"></span></div>
+@@OTHER@@
+@@END@@
     <div class="cvbox">
     <div id="cv" role="img" aria-label="Candlestick chart. Drag to scroll back through earlier candles, scroll or
     pinch to zoom, double-click to go back to the latest."></div>
@@ -6008,6 +6096,11 @@ button.mgroup:hover{color:var(--ink-2)}
   <div class="card" data-panel="tv" id="tvcard">
    <p class="eyebrow" role="heading" aria-level="2">TradingView &middot; <span id="tvsym">&mdash;</span></p>
    <div id="tvwrap"></div>
+@@INDIA@@
+   <div class="gnote"><b>External TradingView feed</b> · Indian quotes may be delayed 15 minutes or more.
+    Check the frame for exchange permissions, venue and timing. Its prices can differ from TradePicker’s feed.
+    Neither TradePicker nor Ask TradePicker reads this frame. Open a contract from Option chain for its premium chart.</div>
+@@OTHER@@
    <div class="gnote">TradingView&rsquo;s own chart page, in a frame, with all of its indicators and drawing tools. It
     loads from tradingview.com only while this tab is open; nothing on it is read by this tool or by Ask TradePicker.
     <b>Live or delayed:</b> Bitcoin (Bitstamp) is live. Nifty, Bank Nifty and Sensex are <b>delayed 15 minutes</b> by
@@ -6016,6 +6109,7 @@ button.mgroup:hover{color:var(--ink-2)}
     (strike) charts, from the option chain or a ticket&rsquo;s View chart, are drawn with TradingView&rsquo;s open-source
     Lightweight Charts on the tool&rsquo;s own streamed prices, because TradingView does not list these option
     contracts at all.</div>
+@@END@@
   </div>
  </section>
 
@@ -6621,6 +6715,7 @@ button.mgroup:hover{color:var(--ink-2)}
 </div>
 
 <script>
+const INDIA_CHARTS = true;
 let CUR=null, LAST=null;
 // One place that changes CUR, so anything that must react to the market you are
 // LOOKING AT (not just re-rendering the same one) has a single hook to use.
@@ -8844,16 +8939,19 @@ function sparkline(){
     $("dmhi").textContent = "";
   };
   if(!bars.length){ fromTrend(); return; }
-  const lastDay = new Date(bars[bars.length-1][0]*1000).toDateString();
-  let today = bars.filter(b => new Date(b[0]*1000).toDateString() === lastDay);
+  const sessionDay = b => INDIA_CHARTS ? Math.floor((b[0]+IST_S)/86400) : new Date(b[0]*1000).toDateString();
+  const lastDay = sessionDay(bars.at(-1));
+  let today = bars.filter(b => sessionDay(b) === lastDay);
   if(today.length < 2){ fromTrend(); return; }
 
   // The newest candle is up to fifteen minutes old and its close only moves
   // when the analysis refreshes. The streamed spot is where the market is
   // now, so the line is drawn out to it.
-  const liveSpot = (LIVE && LIVE.spots && LIVE.spots[CUR] != null)
-                   ? LIVE.spots[CUR] : null;
-  if(liveSpot != null){
+  const liveSpot = INDIA_CHARTS ? (CH.key === CUR ? selectedSpot() : null)
+                   : (LIVE && LIVE.spots && LIVE.spots[CUR] != null) ? LIVE.spots[CUR] : null;
+  if(liveSpot != null && (!INDIA_CHARTS ||
+      (OC_STEP[CH.data.interval] && CH.received >= today.at(-1)[0] &&
+       CH.received < today.at(-1)[0]+OC_STEP[CH.data.interval]))){
     today = today.slice();
     const last = today[today.length-1].slice();
     last[4] = liveSpot;
@@ -9200,16 +9298,129 @@ const OC = {open:false, k:null, strike:null, side:null, expiry:"", tf:"5m",
             data:null, timer:null, ticker:null, chart:null, series:null, lines:[], levelVals:[],
             last:null, lib:null, fitted:false};
 
-// The candle a price at server-time t (seconds) belongs to, merged into the
-// last one drawn: the same candle -> its high, low and close move; a new
-// candle -> it opens at that price; a price older than the last candle -> null.
+// Display only. Times on both Lightweight Charts axes are epoch seconds shifted to IST.
+function rangeContext(rows, tf, india){
+  const last = rows.at(-1);
+  if(!last) return null;
+  const day = t => Math.floor(t / 86400);
+  const step = OC_STEP[tf], today = day(last.time);
+  let ref = rows.slice(-21, -1), label = "Prior 20 bars";
+  if(ref.length !== 20) ref = [];
+  if(india){
+    // Require adjacent calendar dates. No holiday/weekend guesses or partial sessions.
+    const prior = rows.slice(-751).filter(b => day(b.time) === today - 1);
+    const complete = step ? prior.length === 22500 / step &&
+      prior.every((b,i) => b.time === (today - 1)*86400 + 33300 + i*step)
+      : tf === "1d" && prior.length === 1;
+    if(complete){ ref = prior; label = "Previous session"; }
+  }
+  if(!ref.length) return null;
+  const high = Math.max(...ref.map(b => b.high)), low = Math.min(...ref.map(b => b.low));
+  if(!(high > low)) return null;
+  const position = last.close > high ? "above high" : last.close < low ? "below low" : "inside range";
+  return {high, low, label, position, start:ref[0].time};
+}
+function barStamp(time){
+  return new Date(time*1000).toISOString().slice(0,16).replace("T"," ");
+}
+function rangeEvent(rows){
+  // A subsequent candle must exist. Timestamp denotes the breakout bar's OPEN.
+  for(let i = rows.length-2; i >= Math.max(20, rows.length-51); --i){
+    const prev = rows.slice(i-20,i), b = rows[i];
+    const side = b.close > Math.max(...prev.map(x => x.high)) ? "above high"
+               : b.close < Math.min(...prev.map(x => x.low)) ? "below low" : "";
+    if(side) return barStamp(b.time) + " IST bar closed " + side + " of prior 20 bars";
+  }
+  return "";
+}
+function chartStatus(state, time, tf, failed, now){
+  if(failed) return "Refresh failed";
+  if(!time) return "Awaiting bars";
+  if(state?.market_open === false) return "Market closed";
+  if(state?.stale) return "Stale feed";
+  const age = now + IST_S - time;
+  if(age < -60) return "Check timestamp";
+  if(age > (OC_STEP[tf] || 86400) + (tf === "1d" ? 600 : 90)) return "Stale bars";
+  return state?.closing_auction ? "Closing auction" : "Latest bar";
+}
+function chartContext(chart, series, id, C){
+  let range, volume, stamp, tf, summary = "", invalidate, event;
+  const renderer = {draw(target){
+    if(!range) return;
+    target.useMediaCoordinateSpace(({context:g,mediaSize:size}) => {
+      const x = chart.timeScale().timeToCoordinate(range.start);
+      if(x == null) return;
+      const width = (range.high-range.low)*0.1;
+      g.save();
+      for(const [price,offset,color] of [[range.high,-width,C.down],[range.low,width,C.up]]){
+        const y = series.priceToCoordinate(price), edge = series.priceToCoordinate(price+offset);
+        if(y == null || edge == null) continue;
+        g.fillStyle = color;
+        g.globalAlpha = .11;
+        g.fillRect(x,y,size.width-x,edge-y);
+        g.globalAlpha = .68;
+        g.fillRect(x,y,size.width-x,1);
+      }
+      g.restore();
+    });
+  }};
+  const view = {zOrder:() => "bottom", renderer:() => renderer};
+  series.attachPrimitive({attached(p){ invalidate = p.requestUpdate; }, paneViews:() => [view]});
+  function status(failed){
+    const data = id === "cv" ? CH.data : OC.data;
+    const el = $(id+"status"), state = data?.market && LAST?.market !== data.market
+      ? "Different market" : chartStatus(LAST,stamp,tf,failed,Date.now()/1000);
+    const spot = id === "cv" ? selectedSpot() : null;
+    const waiting = spot != null && tf === "15m" &&
+      (!stamp || stamp < Math.floor(CH.received/900)*900 + IST_S);
+    const quote = spot != null ? "Spot "+spot.toFixed(2)+(waiting ? " · awaiting candle history" : "")
+      : id === "cv" && state === "Latest bar" ? "Snapshot" : "";
+    const text = [state, stamp && barStamp(stamp)+" IST", quote].filter(Boolean).join(" · ");
+    const detail = $(id+"context");
+    if(detail.textContent !== summary) detail.textContent = summary;
+    if(el.textContent !== text) el.textContent = text;
+  }
+  function fill(rows, interval, india, source, volumeRows){
+    tf = interval; this.india = india;
+    const data = source ? volumeRows.filter(b => Number.isFinite(b.volume) && b.volume > 0)
+      .map(b => ({time:b.time,value:b.volume,color:b.close >= b.open ? C.up : C.down})) : [];
+    if(data.length && !volume){
+      volume = chart.addSeries(window.LightweightCharts.HistogramSeries,
+        {priceScaleId:"volume",priceFormat:{type:"volume"},priceLineVisible:false,lastValueVisible:false});
+      volume.priceScale().applyOptions({scaleMargins:{top:.88,bottom:0}});
+    }
+    if(volume) volume.setData(data);
+    const latest = data.at(-1);
+    this.volumeTime = latest?.time;
+    this.vol = latest ? source+" vol "+latest.value.toLocaleString()+" at "+barStamp(latest.time)+" IST"
+      : "Volume unavailable";
+    stamp = null;
+    this.update(rows);
+  }
+  function update(rows){
+    if(stamp !== rows.at(-1)?.time) event = rangeEvent(rows);
+    stamp = rows.at(-1)?.time;
+    range = rangeContext(rows,tf,this.india);
+    const levels = range && range.label+" H "+range.high.toFixed(2)+" / L "+range.low.toFixed(2)
+      +" · "+range.position+" · shaded outer 10%";
+    const vol = this.volumeTime && this.volumeTime < rows.at(-2)?.time
+      ? "Latest volume unavailable · last "+this.vol : this.vol;
+    summary = rows.length ? [levels,event,vol].filter(Boolean).join(" · ") : "";
+    invalidate?.();
+    status(id === "cv" ? CH.failed : OC.failed);
+  }
+  return {fill,update,status};
+}
+
+// Indian quotes update only a fetched bucket. The first observed trade
+// after opening a popup or reconnecting need not be the opening trade.
 // Pure, so it is tested on its own.
 function ocMerge(last, price, t, step){
   const time = Math.floor(t / step) * step + IST_S;
   if(last && last.time === time){
     return {time, open: last.open, high: Math.max(last.high, price), low: Math.min(last.low, price), close: price};
   }
-  if(last && last.time > time) return null;
+  if(INDIA_CHARTS || (last && last.time > time)) return null;
   return {time, open: price, high: price, low: price, close: price};
 }
 
@@ -9218,10 +9429,17 @@ function ocMerge(last, price, t, step){
 function ocBars(candles){
   const out = [];
   for(const b of candles || []){
+    if(!INDIA_CHARTS){
+      const t = Math.floor(Date.parse(b[0]) / 1000);
+      const [open,high,low,close] = b.slice(1,5).map(Number);
+      if([t,open,high,low,close].every(Number.isFinite)) out.push({time:t+IST_S,open,high,low,close});
+      continue;
+    }
+    if(typeof b[0] !== "string" || !/(Z|[+-]\d\d:\d\d)$/.test(b[0])) continue;
     const t = Math.floor(Date.parse(b[0]) / 1000);
     const o = Number(b[1]), h = Number(b[2]), l = Number(b[3]), c = Number(b[4]);
-    if(!isFinite(t) || ![o, h, l, c].every(isFinite)) continue;
-    out.push({time: t + IST_S, open: o, high: h, low: l, close: c});
+    if(!Number.isFinite(t) || ![b[1],b[2],b[3],b[4]].every(Number.isFinite) || l > Math.min(o,c) || h < Math.max(o,c)) continue;
+    out.push({time: t + IST_S, open: o, high: h, low: l, close: c, volume:b[5]});
   }
   out.sort((x, y) => x.time - y.time);
   return out.filter((x, i) => i === 0 || x.time !== out[i - 1].time);
@@ -9265,11 +9483,12 @@ function ocChart(){
     timeScale: {borderColor: C.bd, timeVisible: true, secondsVisible: false},
     crosshair: {mode: LW.CrosshairMode.Normal},
   };
-  const sopts = {upColor: C.up, downColor: C.down, borderVisible: false, wickUpColor: C.up, wickDownColor: C.down,
+  const sopts = {upColor: INDIA_CHARTS ? C.bg : C.up, downColor: C.down, borderVisible: INDIA_CHARTS, borderUpColor:C.up, borderDownColor:C.down, wickUpColor: C.up, wickDownColor: C.down,
                  priceFormat: {type: "price", precision: 2, minMove: 0.01}, autoscaleInfoProvider: ocScale};
   if(!OC.chart){
     OC.chart = LW.createChart(el, opts);
     OC.series = OC.chart.addSeries(LW.CandlestickSeries, sopts);
+    if(INDIA_CHARTS) OC.context = chartContext(OC.chart, OC.series, "oc", C);
   } else {
     OC.chart.applyOptions(opts);          // the theme may have changed since it was last open
     OC.series.applyOptions(sopts);
@@ -9282,6 +9501,16 @@ function ocOpenFrom(el){
   ocOpen(el.dataset.k, el.dataset.strike, el.dataset.side, el.dataset.expiry || "");
 }
 
+function ocClear(){
+  OC.generation = (OC.generation || 0)+1;
+  OC.rows = []; OC.tickBar = null; OC.quoteAt = 0; OC.failed = false; OC.quoteTime = 0;
+  $("oclive").textContent = $("ocnote").textContent = "";
+  if(OC.series){
+    ocLevels({});
+    OC.series.setData([]);
+    OC.context.fill([],OC.tf,false,null,[]);
+  }
+}
 function ocOpen(k, strike, side, expiry){
   if(!k || strike == null || !side) return;
   OC.open = true; OC.k = k; OC.strike = String(strike); OC.side = side;
@@ -9289,14 +9518,14 @@ function ocOpen(k, strike, side, expiry){
   $("oc").hidden = false;
   $("octitle").textContent = `${k} ${strike} ${side === "CE" ? "Call" : "Put"}`;
   $("ocsub").textContent = "Loading this contract's own candles…";
-  $("oclive").textContent = "";
-  $("ocnote").textContent = "";
+  if(INDIA_CHARTS) ocClear();
+  else $("oclive").textContent = $("ocnote").textContent = "";
   document.querySelectorAll(".lbtn.otf").forEach(b => b.classList.toggle("on", b.dataset.otf === OC.tf));
   ocPnl();
   ocLib().then(() => {
     if(!OC.open) return;
     ocChart();
-    if(OC.series) OC.series.setData([]);
+    if(!INDIA_CHARTS && OC.series) OC.series.setData([]);
     ocFetch();
     ocTickStart();
   }).catch(() => { $("ocnote").textContent = "The chart library could not be loaded."; });
@@ -9315,48 +9544,77 @@ function ocTF(tf){
   if(tf === OC.tf || !OC_STEP[tf]) return;
   OC.tf = tf; OC.data = null; OC.last = null; OC.fitted = false;
   document.querySelectorAll(".lbtn.otf").forEach(b => b.classList.toggle("on", b.dataset.otf === tf));
-  if(OC.series) OC.series.setData([]);
+  if(INDIA_CHARTS) ocClear();
+  else if(OC.series) OC.series.setData([]);
   ocFetch();
 }
 
+function chartResponse(response){
+  if(!response.ok) throw new Error("Chart HTTP " + response.status);
+  return response.json();
+}
 function ocFetch(){
+  if(!INDIA_CHARTS){
+    if(!OC.open || !OC.series) return;
+    const k = OC.k, s = OC.strike, side = OC.side, tf = OC.tf;
+    fetch(`/api/option_candles/${encodeURIComponent(k)}/${encodeURIComponent(s)}/${encodeURIComponent(side)}`
+          + `?tf=${encodeURIComponent(tf)}&expiry=${encodeURIComponent(OC.expiry || "")}`,
+          {cache:"no-store"})
+      .then(r => r.json())
+      .then(d => {
+        if(!OC.open || OC.k !== k || OC.strike !== s || OC.side !== side || OC.tf !== tf) return;
+        ocApply(d);
+      })
+      .catch(() => { $("ocnote").textContent = "Could not load this contract's chart."; });
+    return;
+  }
   if(!OC.open || !OC.series) return;
-  const k = OC.k, s = OC.strike, side = OC.side, tf = OC.tf;
+  const k = OC.k, s = OC.strike, side = OC.side, generation = OC.generation;
+  const request = OC.historyRequest = (OC.historyRequest || 0)+1;
   fetch(`/api/option_candles/${encodeURIComponent(k)}/${encodeURIComponent(s)}/${encodeURIComponent(side)}`
-        + `?tf=${encodeURIComponent(tf)}&expiry=${encodeURIComponent(OC.expiry || "")}`,
+        + `?tf=${encodeURIComponent(OC.tf)}&expiry=${encodeURIComponent(OC.expiry || "")}`,
         {cache:"no-store"})
-    .then(r => r.json())
+    .then(chartResponse)
     .then(d => {
-      if(!OC.open || OC.k !== k || OC.strike !== s || OC.side !== side || OC.tf !== tf) return;
+      if(!OC.open || OC.generation !== generation || request !== OC.historyRequest) return;
+      OC.failed = !!d.error;
       ocApply(d);
     })
-    .catch(() => { $("ocnote").textContent = "Could not load this contract's chart."; });
+    .catch(() => { if(OC.open && OC.generation === generation && request === OC.historyRequest){ OC.failed = true; OC.context.status(true); } });
 }
 
 function ocApply(d){
   OC.data = d;
-  const bars = ocBars(d.candles);
+  const bars = ocBars(d.candles), completed = INDIA_CHARTS ? bars.slice(0,-1) : null;
   // The candle the ticks have been building is newer than the venue's copy of
   // it: keep its extremes and its close rather than snapping back.
   const f = OC.last;
-  if(f && bars.length){
+  if(f && bars.length && (!INDIA_CHARTS || (OC.tickBar === f.time && f.time === bars.at(-1).time))){
     const last = bars[bars.length - 1];
     if(f.time === last.time){
-      last.high = Math.max(last.high, f.high); last.low = Math.min(last.low, f.low); last.close = f.close;
+      last.high = Math.max(last.high, f.high); last.low = Math.min(last.low, f.low);
+      if(!INDIA_CHARTS || (Date.now()-OC.quoteAt < 15000 && LAST?.market_open && !LAST.stale)) last.close = f.close;
     } else if(f.time > last.time){
       bars.push(f);
     }
   }
   ocLevels(d.levels || {});
   OC.series.setData(bars);
+  if(INDIA_CHARTS){
+    OC.rows = bars;
+    OC.context.fill(bars,OC.tf,true,"Contract",completed);
+  }
   OC.last = bars.length ? bars[bars.length - 1] : null;
   if(!OC.fitted && bars.length){ OC.chart.timeScale().fitContent(); OC.fitted = true; }
   $("ocsub").textContent = d.expiry ? `Expiry ${d.expiry}` : "";
-  const n = (d.candles || []).length;
-  $("ocnote").textContent = d.error ? d.error
-    : n ? `${n} ${OC_WORD[OC.tf] || ""}-minute candles of this contract's premium. The last candle moves with the `
-          + "contract's live price every second while it is streaming."
-        : "No candles for this contract yet.";
+  if(INDIA_CHARTS) $("ocnote").textContent = d.error || (bars.length ? "" : "No candles for this contract yet.");
+  else {
+    const n = (d.candles || []).length;
+    $("ocnote").textContent = d.error ? d.error
+      : n ? `${n} ${OC_WORD[OC.tf] || ""}-minute candles of this contract's premium. The last candle moves with the `
+            + "contract's live price every second while it is streaming."
+          : "No candles for this contract yet.";
+  }
   if(d.live) ocQuote(d.live);
 }
 
@@ -9383,30 +9641,80 @@ function ocTickStart(){
 }
 
 function ocTick(){
+  if(!INDIA_CHARTS){
+    if(!OC.open || document.hidden) return;
+    const k = OC.k, s = OC.strike, side = OC.side;
+    fetch(`/api/option_tick/${encodeURIComponent(k)}/${encodeURIComponent(s)}/${encodeURIComponent(side)}`
+          + `?expiry=${encodeURIComponent(OC.expiry || "")}`, {cache:"no-store"})
+      .then(r => r.json())
+      .then(q => { if(OC.open && OC.k === k && OC.strike === s && OC.side === side) ocQuote(q); })
+      .catch(() => {});
+    return;
+  }
   if(!OC.open || document.hidden) return;
-  const k = OC.k, s = OC.strike, side = OC.side;
+  const k = OC.k, s = OC.strike, side = OC.side, generation = OC.generation;
+  // Accept slow polls until a newer response has actually arrived.
+  const request = OC.poll = (OC.poll || 0)+1;
+  function deliver(q){
+    if(!OC.open || OC.generation !== generation || request <= OC.delivered) return;
+    OC.delivered = request;
+    ocQuote(q);
+  }
   fetch(`/api/option_tick/${encodeURIComponent(k)}/${encodeURIComponent(s)}/${encodeURIComponent(side)}`
         + `?expiry=${encodeURIComponent(OC.expiry || "")}`, {cache:"no-store"})
-    .then(r => r.json())
-    .then(q => { if(OC.open && OC.k === k && OC.strike === s && OC.side === side) ocQuote(q); })
-    .catch(() => {});
+    .then(chartResponse)
+    .then(deliver, () => deliver(null));
 }
 
 // One quote: the forming candle moves when it is live, and the line under the
 // title says what the price is and whether it is streaming.
 function ocQuote(q){
   const el = $("oclive");
-  if(!q || q.ltp == null){ if(el) el.textContent = ""; return; }
-  if(q.live && OC.series){
-    const nb = ocMerge(OC.last, Number(q.ltp), q.t, OC_STEP[OC.tf] || 300);
-    if(nb){ OC.series.update(nb); OC.last = nb; }
+  if(!INDIA_CHARTS){
+    if(!q || q.ltp == null){ if(el) el.textContent = ""; return; }
+    if(q.live && OC.series){
+      const nb = ocMerge(OC.last, Number(q.ltp), q.t, OC_STEP[OC.tf] || 300);
+      if(nb){ OC.series.update(nb); OC.last = nb; }
+    }
+  } else {
+    const now = Date.now()/1000;
+    if(!q || !Number.isInteger(q.t) || q.t <= 0 || q.t > now ||
+       !Number.isFinite(q.ltp) || q.ltp <= 0){
+      if(el) el.textContent = "Quote unavailable";
+      return;
+    }
+    if(q.t < OC.quoteTime) return;
+    // t is truncated to seconds. Use the exact receipt time for candle boundaries.
+    const valid = Number.isFinite(q.age) && q.age >= 0 && q.age < 15 &&
+      Number.isFinite(q.received) && q.received <= now && q.received < q.t+1 &&
+      now-q.received < 15 && q.age + (now-q.t) < 15 && q.received+q.age >= q.t-.051 && q.received+q.age < q.t+1.051;
+    if(valid && q.received*1000 < OC.quoteAt) return;
+    if(!valid || q.live !== true || !LAST?.market_open || LAST.stale ||
+       LAST.market !== "nse_index" || (OC.data?.market && OC.data.market !== LAST.market)){
+      q = {...q,live:false};
+    } else {
+      OC.quoteTime = q.t;
+      OC.quoteAt = q.received*1000;
+    }
+    if(q.live && OC.series){
+      const nb = ocMerge(OC.last, Number(q.ltp), q.received, OC_STEP[OC.tf] || 300);
+      if(nb){
+        OC.tickBar = nb.time;
+        OC.series.update(nb);
+        if(OC.last?.time === nb.time) OC.rows.pop();
+        OC.rows.push(nb); OC.last = nb;
+        OC.context.update(OC.rows);
+      }
+    }
   }
   if(!el) return;
   const f2 = v => Number(v).toFixed(2);
   el.textContent = `${q.live ? "Live" : "Last"} ${f2(q.ltp)}`
     + (q.bid != null && q.ask != null ? ` · bid ${f2(q.bid)} / ask ${f2(q.ask)}` : "")
     + (q.oi != null ? ` · OI ${Number(q.oi).toLocaleString()}` : "")
-    + (q.live ? "" : " · not streaming right now");
+    + (q.live ? "" : " · not streaming right now")
+    + (INDIA_CHARTS && q.live && OC.last?.time !== Math.floor(q.received/OC_STEP[OC.tf])*OC_STEP[OC.tf]+IST_S
+        ? " · awaiting candle history" : "");
 }
 
 // The open ticket's P&L, when this popup IS that contract - kept in step with
@@ -9438,23 +9746,86 @@ document.addEventListener("click", e => {
 document.addEventListener("keydown", e => { if(e.key === "Escape" && OC.open) ocClose(); });
 setInterval(() => { if(OC.open && !document.hidden) ocPnl(); }, 1500);
 
+function selectedSpot(){
+  const age = Date.now()/1000 - CH.received;
+  return LAST?.market === "nse_index" && LAST.market_open && !LAST.stale && !CH.failed &&
+    age >= 0 && age < 15 && Number.isFinite(CH.spot) ? CH.spot : null;
+}
+function chartTick(t){
+  const sample = t.chart, now = Date.now()/1000;
+  CH.spot = null;
+  if(!CH.data || LAST.market !== "nse_index" || CH.data.market !== LAST.market ||
+     !t.live || !LAST.market_open || LAST.stale || CH.failed || !sample || sample.index !== CH.key ||
+     ![sample.at,sample.asof,sample.price].every(Number.isFinite) || sample.price <= 0 ||
+     sample.at > sample.asof || sample.asof > now || now-sample.at >= 15 ||
+     sample.at < CH.received) return;
+  CH.spot = sample.price;
+  CH.received = sample.at;
+  // Only the 15m view matches the socket's OHLC buckets.
+  const bar = sample.bar;
+  if(bar && CH.data.interval === "15m" && CH.data.candles?.length &&
+     bar.start === Math.floor(sample.at/900)*900 && bar.start === Math.floor(now/900)*900 &&
+     [bar.o,bar.h,bar.l,bar.c].every(Number.isFinite) && bar.l > 0 &&
+     bar.c === sample.price && bar.l <= Math.min(bar.o,bar.c) && bar.h >= Math.max(bar.o,bar.c)){
+    const bars = CH.data.candles, last = bars[bars.length-1];
+    // Socket OHLC covers only ticks observed since startup/reconnection.
+    // Keep the historical open and never shrink a known range.
+    if(!last || last[0] !== bar.start) return;
+    last[2] = Math.max(last[2],bar.h);
+    last[3] = Math.min(last[3],bar.l);
+    last[4] = bar.c;
+    chartDraw();
+  }
+}
 function chartWant(key){
+  if(!INDIA_CHARTS){
+    const stale = Date.now() - CH.at > 30000;
+    if(key === CH.key && !stale){ chartDraw(); return; }
+    const first = key !== CH.key;
+    CH.key = key;
+    CH.at = Date.now();
+    fetch("/api/candles/" + encodeURIComponent(key) + "?tf=" + encodeURIComponent(CH.tf || "15m"),
+          {cache:"no-store"})
+      .then(r => r.json())
+      .then(d => {
+        if(CH.key !== key) return;          // the user switched index mid-flight
+        CH.data = d;
+        if(first) CH.pinned = true;
+        chartDraw();
+        sparkline();
+      })
+      .catch(() => {});
+    return;
+  }
   const stale = Date.now() - CH.at > 30000;
   if(key === CH.key && !stale){ chartDraw(); return; }
   const first = key !== CH.key;
+  const request = CH.request = (CH.request || 0)+1;
+  if(first){ CH.received = null; CH.spot = null; CH.data = null; CH.failed = false; LWC.hover = null; chartDraw(); }
   CH.key = key;
   CH.at = Date.now();
-  fetch("/api/candles/" + encodeURIComponent(key) + "?tf=" + encodeURIComponent(CH.tf || "15m"),
+  fetch("/api/candles/" + encodeURIComponent(key) + "?tf=" + encodeURIComponent(CH.tf || "15m") + "&history=fetched",
         {cache:"no-store"})
-    .then(r => r.json())
+    .then(chartResponse)
     .then(d => {
-      if(CH.key !== key) return;          // the user switched index mid-flight
+      if(CH.key !== key || CH.request !== request) return;          // the user switched index mid-flight
+      CH.failed = !!d.error;
+      // A REST refresh may predate ticks observed during this same bucket.
+      const prev = CH.data?.candles?.at(-1), tail = d.candles?.at(-1);
+      if(prev && tail && d.interval === "15m" && CH.data.interval === d.interval &&
+         prev[0] === tail[0] && prev[0] === Math.floor(CH.received/900)*900){
+        tail[2] = Math.max(tail[2],prev[2]);
+        tail[3] = Math.min(tail[3],prev[3]);
+        if(selectedSpot() != null) tail[4] = CH.spot;
+      }
       CH.data = d;
+      $("tflabel").textContent = (TF_LABEL[d.interval] || "Candles") +
+        (d.interval && d.interval !== CH.tf ? " (fallback)" : "");
       if(first) CH.pinned = true;
       chartDraw();
       sparkline();
     })
-    .catch(() => {});
+    .catch(() => { if(CH.key === key && CH.request === request){ CH.failed = true; LWC.context?.status(true); } });
 }
 
 function css(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
@@ -9557,7 +9928,7 @@ function chCpr(bars, C){
   if(box){
     const h = c && c.bc != null ? `<b>CPR${c.for === "next" ? " for the next session" : " today"}:</b> `
       + `${num(c.bc, 0)} &ndash; ${num(c.tc, 0)} <span class="cvcpr-k">${esc((CPRWORD[c.kind] || "").toLowerCase())}</span> `
-      + `<span>${esc(cprSay(c))} The shaded band on the chart is the CPR; the dotted lines its top, bottom and pivot.</span>` : "";
+      + `<span>${esc(cprSay(c))} ${INDIA_CHARTS ? "Dotted lines mark the CPR bounds and pivot." : "The shaded band on the chart is the CPR; the dotted lines its top, bottom and pivot."}</span>` : "";
     if(box.innerHTML !== h) box.innerHTML = h;
   }
 }
@@ -9674,6 +10045,7 @@ function chBuild(mode, C){
     CH.pinned = !r || r.to >= LWC.n - 1.5;       // the newest candle in view
     if(was !== CH.pinned) chLegend(LWC.hover);
   });
+  if(INDIA_CHARTS) LWC.context = chartContext(chart,s.candles,"cv",C);
   Object.assign(LWC, {chart, s, lines: [], gate: null, lvSig: null, drawn: null, cprSig: null});
 }
 
@@ -9687,7 +10059,14 @@ function chFill(d, bars, C){
   let keepTime = null;
   if(!fresh && !wasPinned && LWC.drawn){ try{ keepTime = ts.getVisibleRange(); }catch(e){} }
   LWC.chart.applyOptions({timeScale: {timeVisible: d.interval !== "1d"}});
-  s.candles.setData(bars.map(chBar));
+  const rows = bars.map(chBar);
+  s.candles.setData(rows);
+  if(INDIA_CHARTS){
+    LWC.rows = rows;
+    const source = d.kite?.index && d.interval !== "1d" ? "Futures proxy" : null;
+    LWC.context.fill(rows,d.interval,true,source,
+      source ? rows.slice(0,-1).map((b,i) => ({...b,volume:bars[i][5]})) : []);
+  }
   s.vwap.setData(chLine(d.vwap, bars));
   s.slow.setData(chLine(d.ema_slow, bars));
   s.fast.setData(chLine(d.ema_fast, bars));
@@ -9717,7 +10096,7 @@ function chFill(d, bars, C){
 
 // The levels as price lines on the candles - redrawn only when one of them changes, not on every tick.
 function chLevelsApply(d, C){
-  const lv = chLevels(d, openTicketFor(CH.key), C);
+  const lv = d ? chLevels(d, openTicketFor(CH.key), C) : [];
   const sig = JSON.stringify(lv.map(a => [a.v, a.label, a.colour]));
   if(sig === LWC.lvSig) return;
   LWC.lvSig = sig;
@@ -9790,7 +10169,7 @@ function chKeys(d, C){
   + `margin-left:5px;background:${C.fast}"></i></span>`
   + `<span class="o">EMA ${d.ema_slow_len||50}<i class="key" style="display:inline-block;`
   + `margin-left:5px;background:${C.slow}"></i></span>`
-  + `<span class="o">VWAP<i class="key dash" style="display:inline-block;margin-left:5px"></i></span>`
+  + `<span class="o">VWAP${INDIA_CHARTS ? " (may use profile weights)" : ""}<i class="key dash" style="display:inline-block;margin-left:5px"></i></span>`
   + (d.rsi && TAB !== "signal" ? `<span class="o">RSI ${d.rsi_len||14}<i class="key" style="display:inline-block;`
              + `margin-left:5px;background:${C.rsi}"></i></span>` : "")
   + ((d.macd_line || d.macd_hist) && TAB !== "signal"
@@ -9820,7 +10199,12 @@ function chartDraw(){
   if(!LWC.chart || LWC.look !== look){ chBuild(mode, C); LWC.look = look; }
   $("cvwait").hidden = bars.length > 0;
   if(!bars.length){
-    $("cvwait").textContent = "waiting for candles…";
+    if(INDIA_CHARTS){
+      $("cvwait").textContent = d ? "No candles available" : "waiting for candles…";
+      LWC.context.fill([],CH.tf,false,null,[]);
+      $("cvcpr").textContent = "";
+      chLevelsApply(null,C);
+    } else $("cvwait").textContent = "waiting for candles…";
     if(LWC.drawn){ Object.values(LWC.s).forEach(x => x.setData([])); LWC.drawn = null; LWC.n = 0; }
     $("cvlegend").textContent = "";
     chKeys(null, C);
@@ -9831,7 +10215,15 @@ function chartDraw(){
   if(LWC.drawn !== d) chFill(d, bars, C);
   else {
     // the poll moved the forming candle, or opened a new one; the library keeps the view on the newest when it was
-    try{ LWC.s.candles.update(chBar(bars[bars.length - 1])); LWC.n = bars.length; }
+    try{
+      const row = chBar(bars.at(-1));
+      LWC.s.candles.update(row);
+      LWC.n = bars.length;
+      if(INDIA_CHARTS){
+        LWC.rows[bars.length-1] = row;
+        LWC.context.update(LWC.rows);
+      }
+    }
     catch(e){ chFill(d, bars, C); }
   }
   chBadge(openTicketFor(CH.key));
@@ -9839,6 +10231,16 @@ function chartDraw(){
   chKeys(d, C);
   try{ chCpr(bars, C); }catch(e){}
 }
+
+if(INDIA_CHARTS) setInterval(() => {
+  LWC.context?.status(CH.failed || Date.now()-CH.at > 90000);
+  if(!OC.open) return;
+  OC.context?.status(OC.failed);
+  if($("oclive").textContent.startsWith("Live") &&
+     (Date.now()-OC.quoteAt >= 15000 || LAST?.stale || !LAST?.market_open || (OC.data?.market && OC.data.market !== LAST.market))){
+    $("oclive").textContent = $("oclive").textContent.replace("Live","Last") + " · not streaming";
+  }
+},1000);
 
 cv.addEventListener("dblclick", () => chartReset());
 $("cvin").onclick    = () => chartZoom(1/1.3);
@@ -10372,7 +10774,7 @@ async function priceTickOnce(){
   const k = CUR || "";
   try{ t = await (await fetchWithin("/api/tick?k=" + encodeURIComponent(k) + "&at="
                                     + encodeURIComponent(READAT[k] || ""), 8000)).json(); }
-  catch(e){ feedTag(false, null); return; }
+  catch(e){ CH.spot = null; feedTag(false, null); return; }
   LIVE = t;
   if(!LAST || !LAST.indices) return;
 
@@ -10421,15 +10823,18 @@ async function priceTickOnce(){
   // The candle currently being built. Without this the chart's right-hand
   // edge froze for fifteen minutes at a time while every number around it
   // moved — the bar was only ever redrawn when a finished one was fetched.
-  const bar = (t.bar||{})[CH.key];
-  if(bar && CH.data && CH.data.candles && CH.data.candles.length){
-    const bars = CH.data.candles, last = bars[bars.length-1];
-    if(last[0] === bar.t){                       // same bar, still forming
-      last[1]=bar.o; last[2]=bar.h; last[3]=bar.l; last[4]=bar.c;
-    } else if(bar.t > last[0]){                  // a new bar has opened
-      bars.push([bar.t, bar.o, bar.h, bar.l, bar.c, null]);
+  if(INDIA_CHARTS) chartTick(t);
+  else {
+    const bar = (t.bar||{})[CH.key];
+    if(bar && CH.data && CH.data.candles && CH.data.candles.length){
+      const bars = CH.data.candles, last = bars[bars.length-1];
+      if(last[0] === bar.t){                       // same bar, still forming
+        last[1]=bar.o; last[2]=bar.h; last[3]=bar.l; last[4]=bar.c;
+      } else if(bar.t > last[0]){                  // a new bar has opened
+        bars.push([bar.t, bar.o, bar.h, bar.l, bar.c, null]);
+      }
+      chartDraw();
     }
-    chartDraw();
   }
   // One writer per element. This used to set #upd and #beat, both of which
   // render() also sets from the market's state - so every 250ms poll and every
@@ -11239,7 +11644,7 @@ if(KITE_NAV){
     + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></button>'
     + '<div class="mgrp-items"></div>';
   const items = more.querySelector(".mgrp-items");
-  ["tradingview", "watchlist", "marketbot"].forEach(t => {
+  (INDIA_CHARTS ? ["tradingview"] : ["tradingview", "watchlist", "marketbot"]).forEach(t => {
     const b = bar.querySelector('.tab[data-tab="' + t + '"]'); if(b) items.appendChild(b); });
   bar.querySelectorAll("a.tab").forEach(a => items.appendChild(a));
   { const adm = bar.querySelector('.tab[data-tab="admin"]'); if(adm) items.appendChild(adm); }
@@ -14584,6 +14989,19 @@ document.addEventListener("keydown", e => {
 
 
 # ---------------------------------------------------------------------------
+# Market switches reload /app. Select static fragments once, without any user data.
+def _market_page(india):
+    head, *parts = _PAGE_TEMPLATE.split("@@INDIA@@\n")
+    page = [head]
+    for part in parts:
+        choices, tail = part.split("@@END@@\n", 1)
+        page.extend((choices.split("@@OTHER@@\n")[0 if india else 1], tail))
+    return "".join(page).replace("const INDIA_CHARTS = true;", f"const INDIA_CHARTS = {str(india).lower()};")
+
+
+PAGE = _market_page(True)
+OTHER_MARKET_PAGE = _market_page(False)
+
 # LOGIN / SIGNUP PAGES
 # ---------------------------------------------------------------------------
 _BTST_CACHE = {"mtime": None, "data": None}

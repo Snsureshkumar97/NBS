@@ -200,8 +200,8 @@ check("...and the price axis is scaled to include them, so a stop outside the ca
 check("the axis reads IST and offers 1, 5 and 15 minutes", "const IST_S = 19800" in SRC and 'data-otf="1m"' in SRC and 'data-otf="15m"' in SRC)
 check("the tool's own routes: the tick endpoint is routed, and kept out of the bot's tool list with its reason",
       'path.startswith("/api/option_tick/")' in SRC and '"/api/option_tick/"' in open(os.path.join(HERE, "bot_data.py")).read())
-check("the TradingView tab tells the truth about delay: Bitcoin live, the Indian indices 15 minutes late",
-      "delayed 15 minutes" in SRC and "Bitcoin (Bitstamp) is live" in SRC and "does not list these option" in SRC)
+check("the external frame warns about delay and separate data access",
+      "delayed 15 minutes" in SRC and "External TradingView feed" in SRC and "nor Ask TradePicker reads this frame" in SRC)
 
 print("7. THE MERGE LOGIC, RUN FOR REAL IN NODE")
 NODE = shutil.which("node") or ("/opt/homebrew/bin/node" if os.path.exists("/opt/homebrew/bin/node") else None)
@@ -209,15 +209,15 @@ if not NODE:
     check("node is available to run the page's own functions", False, "install node to run this section")
 else:
     a = SRC.index("const IST_S"); b = SRC.index("// The library is 190 KB")
-    prog = SRC[a:b] + r'''
+    prog = "const INDIA_CHARTS=true;\n" + SRC[a:b] + r'''
 const assert = require("assert");
 const T = 1_790_000_000, step = 300, bucket = Math.floor(T / step) * step + IST_S;
 const last = {time: bucket, open: 100, high: 105, low: 98, close: 102};
 assert.deepStrictEqual(ocMerge(last, 107, T, step), {time: bucket, open: 100, high: 107, low: 98, close: 107});
 assert.deepStrictEqual(ocMerge(last, 95, T, step), {time: bucket, open: 100, high: 105, low: 95, close: 95});
-assert.deepStrictEqual(ocMerge(last, 110, T + step, step), {time: bucket + step, open: 110, high: 110, low: 110, close: 110});
+assert.strictEqual(ocMerge(last, 110, T + step, step), null);
 assert.strictEqual(ocMerge(last, 90, T - step, step), null);
-assert.deepStrictEqual(ocMerge(null, 50, T, step), {time: bucket, open: 50, high: 50, low: 50, close: 50});
+assert.strictEqual(ocMerge(null, 50, T, step), null);
 for (const s of [60, 300, 900]) assert.strictEqual(IST_S % s, 0);
 const iso = "2026-09-21T09:15:00+05:30", epoch = Math.floor(Date.parse(iso) / 1000);
 const bars = ocBars([["2026-09-21T09:20:00+05:30", 2, 3, 1, 2.5, 10], [iso, 1, 2, 0.5, 1.5, 5], [iso, 9, 9, 9, 9, 1], ["bad", 1, 1, 1, 1, 1], ["2026-09-21T09:25:00+05:30", "x", 1, 1, 1, 1]]);
