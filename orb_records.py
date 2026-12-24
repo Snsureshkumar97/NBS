@@ -1,4 +1,4 @@
-"""Read-only validation for both NIFTY paper ORB journals and verified 15m appends.
+"""Read-only validation for all NIFTY paper ORB journals and verified 15m appends.
 
 An unmatched OPEN cannot be resumed after an observation gap. Only the
 current 15m desk can vouch for a position it has watched since entry.
@@ -15,6 +15,20 @@ import threading
 import trade_log
 
 
+TARGET_R = 1.5
+TARGET_STATUS = "CLOSED — T1 hit (1.5R premium)"
+STOP_STATUS = "CLOSED — stop-loss hit"
+EXIT_STATUS = "CLOSED — out at 15:15 (15m ORB, 1.5R)"
+
+
+def premium_target(entry, stop):
+    entry, stop = float(entry), float(stop)
+    target = round(entry + TARGET_R * (entry - stop), 2)
+    if not (0 < stop < entry < target and math.isfinite(target)):
+        raise ValueError("Invalid premium risk")
+    return target
+
+
 class Truncated(ValueError):
     pass
 
@@ -26,7 +40,7 @@ def _number(value):
     return x
 
 
-def _parse(raw, now):
+def _parse(raw, now, targeted=False):
     if not raw.endswith(b"\n"):
         raise Truncated
     if b"\0" in raw:
@@ -63,6 +77,9 @@ def _parse(raw, now):
             below = r["tracked_on"] == "premium" or r["option_type"] == "CE"
             if (_number(r["entry"]) - _number(r["stop"])) * (1 if below else -1) <= 0:
                 raise ValueError
+            if targeted and (r["tracked_on"] != "premium" or r["t2"] or r["t3"] or
+                             _number(r["t1"]) != premium_target(_number(r["entry"]), _number(r["stop"]))):
+                raise ValueError
             pending = (r, stamp)
         elif r["event"] == "CLOSE":
             if not pending or stamp < pending[1] or not r["status"].startswith("CLOSED"):
@@ -79,6 +96,16 @@ def _parse(raw, now):
                     raise ValueError
             elif r["pnl"]:
                 raise ValueError
+            if targeted:
+                target = r["status"] == TARGET_STATUS
+                stop = r["status"] == STOP_STATUS
+                if (stamp.date() != pending[1].date() or
+                        (target and _number(r["exit"]) < _number(r["t1"])) or
+                        (stop and _number(r["exit"]) > _number(r["stop"])) or
+                        (not target and not stop and (r["status"] != EXIT_STATUS or stamp.time() < dt.time(15, 15))) or
+                        [r[k] for k in ("t1_hit", "t2_hit", "t3_hit", "sl_hit")] !=
+                        [str(target), "False", "False", str(stop)]):
+                    raise ValueError
             closed.append(r)
             pending = None
         else:
@@ -92,6 +119,8 @@ def _parse(raw, now):
 
 class Journal:
     """Never create files. Distinguish a new account from losing a known log."""
+    targeted = False
+
     def __init__(self, path, label):
         self.path, self.label = path, label
         self.seen = False
@@ -102,7 +131,7 @@ class Journal:
 
     def inspect(self, now, active=None):
         try:
-            mode = os.lstat(self.path).st_mode
+            info = os.lstat(self.path)
         except FileNotFoundError:
             if self.seen or active:
                 return self._failure("missing after use"), []
@@ -112,10 +141,10 @@ class Journal:
             return self._failure("unreadable"), []
         self.seen = True
         try:
-            if not stat.S_ISREG(mode):
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
                 raise OSError
             with open(self.path, "rb") as f:
-                pending, dates, closed = _parse(f.read(), now)
+                pending, dates, closed = _parse(f.read(), now, self.targeted)
         except OSError:
             return self._failure("unreadable"), []
         except Truncated:
@@ -124,6 +153,14 @@ class Journal:
             return self._failure("malformed or inconsistent"), []
         if active and (not pending or pending[0]["trade_id"] != active["trade_id"]):
             return self._failure("inconsistent with active ticket"), []
+        if active and self.targeted:
+            # A reused ID alone cannot vouch for a different contract or risk.
+            row, stamp = pending
+            expected = trade_log._base_row(active, {}, active.get("entry_ts", stamp))
+            if any(row[k] != str(expected[k]) for k in (
+                    "date", "time_ist", "index", "strike", "option_type", "entry", "entry_spot",
+                    "tracked_on", "lots", "lot_size", "stop", "t1")):
+                return self._failure("inconsistent with active ticket"), []
         used = now.date() in dates
         state = dict(state="valid", blocked=used,
                      status=f"Already traded today on {self.label}." if used and not active else "")
@@ -148,9 +185,11 @@ class JournalBusy(UnverifiedWrite):
 
 class PaperJournal(Journal):
     """Only the 15m journal is writable. Use the shared logger's exact CSV format."""
-    def __init__(self, path, label, legacy=None):
+    targeted = True
+
+    def __init__(self, path, label, *prior):
         super().__init__(path, label)
-        self.legacy = legacy
+        self.prior = prior
         self.failure = None
         self._writer = threading.Lock()
 
@@ -172,7 +211,8 @@ class PaperJournal(Journal):
         unlink it on release. The kernel drops the lock when the fd closes.
         """
         import fcntl  # Unsupported platforms fail closed in persist().
-        path = self.path + ".lock"
+        # Serialize with the previous 15m writer as well as this version.
+        path = os.path.join(os.path.dirname(self.path), "orb_15m_trades.csv.lock")
         fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
         try:
             if not stat.S_ISREG(os.fstat(fd).st_mode):
@@ -201,11 +241,10 @@ class PaperJournal(Journal):
                 # The desk's earlier checks are only a snapshot. A different
                 # process may have entered or closed before this attempt.
                 if close is None:
-                    for journal in (self.legacy, self):
-                        if journal is not None:
-                            state, _ = journal.inspect(stamp)
-                            if state["blocked"]:
-                                raise UnverifiedWrite(state["status"])
+                    for journal in (*self.prior, self):
+                        state, _ = journal.inspect(stamp)
+                        if state["blocked"]:
+                            raise UnverifiedWrite(state["status"])
                 self._append_verified(trade, rec, stamp, event, close)
         except JournalBusy:
             if close is not None:
@@ -243,7 +282,7 @@ class PaperJournal(Journal):
         writer.writerow(row)
         expected = before + buf.getvalue().encode("utf-8")
         # Reject invalid candidates (including a missing exit price) before writing.
-        _parse(expected, stamp)
+        _parse(expected, stamp, self.targeted)
         if close:
             ok = trade_log.log_close(trade, rec, stamp, *close, path=self.path)
         else:

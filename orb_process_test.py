@@ -13,11 +13,11 @@ def writer(home, closing, gate, result, held):
     os.environ["TRADING_TOOL_HOME"] = home
     os.environ["TRADING_TOOL_LOGS"] = home
     from orb_records import JournalBusy, PaperJournal, UnverifiedWrite
-    journal = PaperJournal(os.path.join(home, "orb_15m_trades.csv"), "15m")
+    journal = PaperJournal(os.path.join(home, "orb_15m_1p5r_trades.csv"), "15m")
     stamp = dt.datetime(2026, 12, 7, 10, 45, tzinfo=dt.timezone(dt.timedelta(hours=5, minutes=30)))
     trade = dict(trade_id="NIFTY-20261207-104500", index="NIFTY", strike=22500, option_type="CE",
                  entry_ltp=120., entry_spot=22510., use_premium=True, lots=1, lot_size=65,
-                 premium_sl=90., premium_targets=[620., 1120., 1620.], system="orb", status="OPEN")
+                 premium_sl=90., premium_targets=[165.], system="orb", status="OPEN")
     close = None
     if closing:
         trade.update(sl_hit=True, hit=dict(T1=False,T2=False,T3=False), status="CLOSED — stop-loss hit")
@@ -38,11 +38,11 @@ def writer(home, closing, gate, result, held):
 
 def race(home, closing, expected, held=False):
     context = mp.get_context("spawn")
-    path = Path(home, "orb_15m_trades.csv")
+    path = Path(home, "orb_15m_1p5r_trades.csv")
     before = path.read_bytes() if path.exists() else None
     children = []
     gate = context.Barrier(3)
-    with open(str(path)+".lock", "a+b") as lock:
+    with open(Path(home, "orb_15m_trades.csv.lock"), "a+b") as lock:
         if held:
             fcntl.flock(lock, fcntl.LOCK_EX)
         for _ in range(2):

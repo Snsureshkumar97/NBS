@@ -2,7 +2,7 @@
 
 Use the 09:15 IST bar and compare its width / prior ADR with the median
 of the preceding 60 comparable ratios. First subsequent close outside
-through 15:00, stop at that candle's other end, time exit at 15:15.
+through 15:00, stop at that candle's other end, unvalidated 1.5R premium target, fallback at 15:15.
 """
 import datetime as dt
 import os
@@ -16,7 +16,8 @@ import config
 import tickets
 import trade_log
 import trend_rider
-from orb_records import Journal, JournalBusy, PaperJournal, UnverifiedWrite
+from orb_records import (Journal, JournalBusy, PaperJournal, UnverifiedWrite,
+                         EXIT_STATUS, STOP_STATUS, TARGET_STATUS, TARGET_R, premium_target)
 
 BAR = pd.Timedelta(minutes=15)
 OPEN = dt.time(9, 15)
@@ -24,8 +25,7 @@ REGULAR_END = dt.time(15, 30)
 OUTSIDE_HOURS = "ORB unavailable outside regular hours (09:15–15:30 IST)."
 ENTRY_WINDOW_S = trend_rider.ENTRY_WINDOW_S
 COLS = ["Open", "High", "Low", "Close"]
-EXIT_STATUS = "CLOSED — out at 15:15 (15m ORB, no target)"
-VERSION = "orb_15m"
+VERSION = "orb_15m_1p5r"
 
 
 def _p(key):
@@ -240,13 +240,14 @@ def apply(rec, ev, index_key, avoid_strikes=None):
     recommendation is never touched."""
     rec = dict(rec)
     v = (ev or {}).get("values") or {}
+    # A rounded 1.5R index T3 can fall below the shared reward gate.
     r = _p("safety_r")
     info = {"label": "Nifty ORB 15m", "system": "orb", "ready": bool((ev or {}).get("ready")),
             "why": (ev or {}).get("why"), "side": 0, "bar_close": (ev or {}).get("bar_close"),
             "fresh": bool((ev or {}).get("fresh")), "values": v, "votes": [], "filters": [], "no_cooldown": True,
             "target_r": r, "swing": None, "stop_atr": None, "tag": "ORB 15m · paper",
             "note": ("Opening range breakout, on paper: the first 15-minute close beyond the 09:15-09:30 range on a "
-                     "wide day, until 15:00; stop at that candle's other end, no target - out at 15:15; one a day.")}
+                     "wide day until 15:00. Estimated premium stop, experimental 1.5R premium target, fallback 15:15.")}
     return trend_rider.place(rec, info, ev, {"target_r": r}, avoid_strikes, "the opening range breakout",
                              lambda side, spot, stop: _why_not(ev, side, spot, stop))
 
@@ -311,10 +312,10 @@ class _Observation:
             self._sample(obs, clock)
             if self.traded >= self.deadline:
                 self.outcome = EXIT_STATUS
-            elif self.price <= trade["premium_sl"]:
+            elif self.price <= trade["premium_sl"] or self.price >= trade["premium_targets"][0]:
                 if self.traded < trade["entry_ts"].timestamp():
-                    raise ValueError("Stop observation predates entry")
-                self.outcome = "CLOSED — stop-loss hit"
+                    raise ValueError("Exit observation predates entry")
+                self.outcome = STOP_STATUS if self.price <= trade["premium_sl"] else TARGET_STATUS
         if not 0 <= clock - self.traded <= MAX_GAP or clock - self.deadline > MAX_GAP:
             raise ValueError("Trade observations expired")
 
@@ -329,14 +330,18 @@ class _PaperBook(tickets.TicketBook):
 
     def _commit_open(self, book, trade, rec, stamp):
         try:
+            # Discard the generic entry gate's projected index ladder. Both
+            # long options use the actual frozen risk after the stop floor.
+            target = premium_target(trade["entry_ltp"], trade["premium_sl"])
+            trade.update(premium_targets=[target], index_targets=None, exit_at="T1", reward_risk=TARGET_R)
             watch = _Observation(self.feed, trade, stamp)
         except Exception as exc:
             raise UnverifiedWrite("15m entry held. No verified fresh trade for this exact contract.") from exc
         try:
-            self.journal.persist(trade, rec, stamp)
+            self.journal.persist(trade, dict(rec, reach_to_risk=TARGET_R), stamp)
         except JournalBusy:
             # The shared entry gate marks the bar before calling _commit_open.
-            # Let a later feed pass re-evaluate freshness and both journals.
+            # Let a later feed pass re-evaluate freshness and all journals.
             book.last_rule_bar = None
             raise
         self.watch = watch
@@ -375,13 +380,18 @@ class _PaperBook(tickets.TicketBook):
             if not publish or not self.watch.outcome:
                 return []
             trade["status"] = self.watch.outcome
-            if trade["status"] != EXIT_STATUS:
+            hit_time = dt.datetime.fromtimestamp(self.watch.traded, trade["entry_ts"].tzinfo).strftime("%H:%M:%S")
+            if trade["status"] == TARGET_STATUS:
+                trade["hit"]["T1"] = True
+                trade["hit_time"]["T1"] = hit_time
+            elif trade["status"] == STOP_STATUS:
                 trade["sl_hit"] = True
-                trade["sl_hit_time"] = tickets.now_ist().strftime("%H:%M:%S")
+                trade["sl_hit_time"] = hit_time
             return [self._close(book, trade, self.watch.price, book.last_rec)]
 
     def _record_close(self, trade, rec, price, realized):
-        self.journal.persist(trade, rec, tickets.now_ist(), close=(price, realized))
+        self.journal.persist(trade, dict(rec, reach_to_risk=TARGET_R), tickets.now_ist(),
+                             close=(price, realized))
 
     def _close(self, book, trade, price, rec):
         if not self.watch or not self.watch.outcome or trade["status"] != self.watch.outcome or price != self.watch.price:
@@ -401,13 +411,13 @@ class _PaperBook(tickets.TicketBook):
         pass
 
     def _restore_memory(self):
-        # ORB never re-arms. Its daily guard comes from the two strictly
+        # ORB never re-arms. Its daily guard comes from the strictly
         # validated journals, not the generic best-effort cooldown reader.
         pass
 
 
 class PaperDesk:
-    """The ORB's paper tickets for one account: a TicketBook of its own (orb_15m_trades.csv beside the account's
+    """The ORB's paper tickets for one account: a TicketBook of its own (orb_15m_1p5r_trades.csv beside the account's
     trades.csv), one lot, no re-arm, and NO listener - nothing in it can reach the live orders."""
 
     def __init__(self, feed):
@@ -415,7 +425,9 @@ class PaperDesk:
         base = os.path.dirname(trade_log.user_log_path(feed.email, feed.market))
         self.legacy_path = os.path.join(base, "orb_trades.csv")
         self.legacy = Journal(self.legacy_path, "Legacy 60m")
-        self.current = PaperJournal(os.path.join(base, "orb_15m_trades.csv"), "15m ORB", self.legacy)
+        self.no_target = Journal(os.path.join(base, "orb_15m_trades.csv"), "15m without target")
+        self.current = PaperJournal(os.path.join(base, VERSION + "_trades.csv"), "15m 1.5R ORB",
+                                    self.legacy, self.no_target)
         self.book = _PaperBook(feed.email, feed.market, self.current, feed)
         self._journals(tickets.now_ist())
         self.book.auto_rearm = False
@@ -432,7 +444,7 @@ class PaperDesk:
             current, rows = self.current.inspect(now, self._open_trade("NIFTY"))
             if self.book.loss and current["state"] == "unresolved":
                 current["status"] += " " + self.book.loss
-            return legacy, current, rows
+            return legacy, self.no_target.inspect(now)[0], current, rows
 
     def indices(self):
         return tuple(k for k in _p("indices") if k in config.instruments_in(self.feed.market))
@@ -447,9 +459,10 @@ class PaperDesk:
         df, fetched = self.feed.orb_frame(name)
         ev = evaluate(name, df if fetched else None, now=now, stats=self._stats(name, now), fetched=fetched)
         # Across restarts and a mid-session change of version, never enter twice.
-        legacy, current, _ = self._journals(now)
-        if legacy["blocked"] or current["blocked"]:
-            ev.update(side=0, fresh=False, why=legacy["status"] or current["status"] or ev.get("why"))
+        legacy, previous, current, _ = self._journals(now)
+        blocked = any(j["blocked"] for j in (legacy, previous, current))
+        if blocked:
+            ev.update(side=0, fresh=False, why=legacy["status"] or previous["status"] or current["status"] or ev.get("why"))
         orb = apply(rec or {}, ev, name)
         v = ev.get("values") or {}
         with self.lock:
@@ -458,7 +471,7 @@ class PaperDesk:
                                    "why": ev.get("why"), "bar_close": ev.get("bar_close"), "first": v.get("first"),
                                    "range_high": v.get("range_high"), "range_low": v.get("range_low"),
                                    "wide": v.get("wide"), "ratio": v.get("ratio"), "median": v.get("median")}
-        if legacy["blocked"] or current["blocked"]:
+        if blocked:
             return evs
         try:
             return evs + self.book.update(name, orb)
@@ -514,7 +527,7 @@ class PaperDesk:
         for name in self.indices():
             self.book.observe(name, publish=False)
         now = tickets.now_ist()
-        legacy, current, rows = self._journals(now)
+        legacy, previous, current, rows = self._journals(now)
         today = now.date().isoformat()
         done = [r for r in rows if r.get("pnl") not in (None, "")]
 
@@ -533,9 +546,13 @@ class PaperDesk:
                                first=None, range_high=None, range_low=None)
             elif reading.get("session") != today:
                 reading = {"on": True, "why": "No reading for today yet."}
-            by[name] = dict(reading, ticket=pub.get("ticket") if current["state"] == "valid" else None)
+            ticket = pub.get("ticket") if current["state"] == "valid" else None
+            if ticket:
+                # Do not expose the book's mutable trigger list through a snapshot.
+                ticket["targets"] = list(ticket["targets"])
+            by[name] = dict(reading, ticket=ticket)
         readable = current["state"] in ("absent", "valid", "unresolved")
-        return {"legacy_60m": legacy, "journal_15m": current, "version": VERSION, "by_index": by,
+        return {"legacy_60m": legacy, "legacy_15m": previous, "journal_15m": current, "version": VERSION, "by_index": by,
                 "order": list(self.indices()), "record": summary(done) if readable else None,
                 "today": summary([r for r in done if r.get("date") == today]) if readable else None,
                 "history_error": self.hist_error,

@@ -246,7 +246,12 @@ const reading = {source:"paper_rest_15m",session:"2026-12-07",ready:true,asof:no
   range_high:110,range_low:90,bar_close:"2026-12-07T09:30:00+05:30"};
 const market = "nse_index", cp = {tc:120,bc:80,pivot:100,for:"today"};
 LAST = {market,market_open:true,stale:false,tickets:{},indices:{NIFTY:{cpr:cp}},
-        orb:{version:"orb_15m",by_index:{NIFTY:reading}}};
+        orb:{version:"orb_15m_1p5r",by_index:{NIFTY:reading}}};
+assert.doesNotMatch(orbDash(LAST),/Frozen option entry|Premium stop|Premium target|Index reference only/);
+reading.ticket = {status:"OPEN",tracked_on:"premium",entry:125,stop:105,targets:[155],option_type:"PE"};
+assert.doesNotMatch(orbDash(LAST),/Index reference only|Last premium/);
+reading.ticket.index_stop = 22400;
+assert.match(orbDash(LAST),/PE .*Frozen option entry 125.00.*Premium stop ≤ 105.00.*Premium target ≥ 155.00.*Index reference only/);
 Object.assign(CH,{key:"NIFTY",tf:"15m",at:Date.now(),data:{...mk(3),market,
   candles:[[start-86400,90,95,85,91],[start,100,110,90,100],[start+900,100,200,50,110]]}});
 chartDraw();
@@ -281,13 +286,15 @@ CH.key = "NIFTY";
 INDIA_CHARTS = false;
 LAST.market = "crypto"; assert(!range().times);
 assert.deepStrictEqual(chLevels(CH.data,null,{}).slice(-3).map(x=>x.label),["CPR top","CPR bottom","pivot"]);
-const blocked = orbDash({orb:{version:"orb_15m",by_index:{NIFTY:{}},
+const blocked = orbDash({orb:{version:"orb_15m_1p5r",by_index:{NIFTY:{}},
   journal_15m:{status:"15m log unreadable. Blocked."},record:null,
+  legacy_15m:{record:{closed:2,priced:2,wins:1,net:10}},
   legacy_60m:{status:"Legacy 60m unresolved OPEN <fixture>",record:{closed:3,priced:3,wins:2,net:150}}}});
 assert.match(blocked,/15m log unreadable/);
 assert.match(blocked,/Exit prices are estimates based on observed trades/);
 assert.match(blocked,/Feed gaps can leave tickets unresolved/);
 assert.match(blocked,/15m record unavailable/);
+assert.match(blocked,/15m without target record · 2 closed/);
 assert.match(blocked,/60m record · 3 closed/);
 assert.match(blocked,/Legacy 60m unresolved OPEN &lt;fixture&gt;/);
 assert(!blocked.includes("exits only"));

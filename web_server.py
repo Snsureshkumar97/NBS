@@ -9957,7 +9957,7 @@ function chPaperRange(d, state, now){
   const unavailable = {note:"Paper ORB 15m unavailable"};
   const step = OC_STEP[d?.interval], r = state?.orb?.by_index?.NIFTY;
   if(![300,900].includes(step) || d.index !== CH.key || d.market !== "nse_index" ||
-     state?.market !== d.market || state.orb?.version !== "orb_15m" ||
+     state?.market !== d.market || state.orb?.version !== "orb_15m_1p5r" ||
      !r?.ready || r.source !== "paper_rest_15m" ||
      ![r.asof,r.range_high,r.range_low].every(Number.isFinite) ||
      r.range_low <= 0 || r.range_high < r.range_low) return unavailable;
@@ -12329,17 +12329,17 @@ function bigCandleDash(s, order){
 // opening range and whether it is a wide day, the breakout once it closes, the open paper ticket, and the record so far.
 // Paper only - its book has no listener, so it never places a real order. Its own slot on the home pane (#orbdash),
 // outside #kdash, so a phone shows it too.
-function orbLegacy(l){
+function orbLegacy(l, label="60m"){
   if(!l || (!l.status && !l.record)) return "";
   const r = l.record;
-  return `<div class="bc-h">Nifty ORB 60m &middot; legacy paper &middot; read only</div>`
+  return `<div class="bc-h">Nifty ORB ${label} &middot; legacy paper &middot; read only</div>`
     + (l.status ? `<p class="bc-sub"><b>${esc(l.status)}</b></p>` : "")
-    + (r ? `<p class="bc-sub">60m record · ${r.closed} closed · ${r.priced} with P&amp;L · ${r.wins} won `
+    + (r ? `<p class="bc-sub">${label} record · ${r.closed} closed · ${r.priced} with P&amp;L · ${r.wins} won `
       + `· ${r.priced ? esc(money(r.net)) : "P&amp;L unavailable"}</p>` : "");
 }
 function orbDash(s){
   const o = s && s.orb;
-  if(!o || o.version !== "orb_15m" || !o.by_index) return "";
+  if(!o || o.version !== "orb_15m_1p5r" || !o.by_index) return "";
   const rec = o.record || {}, td = o.today || {};
   const isOpen = tk => !!(tk && (tk.status === "OPEN" || tk.open));
   const col = v => v > 0 ? "var(--up)" : v < 0 ? "var(--down)" : "var(--ink-2)";
@@ -12359,19 +12359,27 @@ function orbDash(s){
       + `<span class="bc-res" style="color:${open ? col(tk.pnl) : "var(--ink-3)"}">${open ? esc(money(tk.pnl || 0)) : "no trade open"}</span>`
       + `<span class="bc-say">${say(r)}</span>` + rangeLine(r)
       + (open ? `<span class="bc-trade">${tk.strike != null ? esc(String(tk.strike)) + " " : ""}${esc(tk.option_type || "")} &middot; `
-                + `${num(tk.entry, 2)}${tk.now != null ? ` &rarr; ${num(tk.now, 2)}` : ""}`
-                + `${tk.stop != null ? ` &middot; stop ${num(tk.stop, 2)}` : ""} &middot; planned exit at 15:15</span>` : "")
+                + (tk.tracked_on === "premium" && tk.targets?.length === 1 &&
+                   [tk.entry, tk.stop, tk.targets[0]].every(Number.isFinite) && 0 < tk.stop &&
+                   tk.stop < tk.entry && tk.entry < tk.targets[0]
+                  ? `Frozen option entry ${num(tk.entry, 2)} · Premium stop ≤ ${num(tk.stop, 2)}`
+                    + ` · Premium target ≥ ${num(tk.targets[0], 2)} (1.5R)`
+                    + (Number.isFinite(tk.now) ? ` · Last premium ${num(tk.now, 2)}` : "")
+                    + (Number.isFinite(tk.index_stop) ? ` · Index reference only ${num(tk.index_stop, 2)}` : "")
+                  : "Premium levels unavailable") + `</span>` : "")
       + `</div>`;
   }).join("");
   const won = rec.closed ? ` &middot; ${rec.wins} won` : "";
   return `<div class="bc-h">Nifty ORB 15m &middot; paper</div>`
     + `<p class="bc-sub">The first 15 minutes (09:15&ndash;09:30 IST), then the first 15-minute close beyond it up to 15:00, `
-    + `only on a wider-than-usual day; stop at that candle's other end, no target, planned exit at 15:15, one a day. `
+    + `only on a wide day. One trade a day. The opposite end of the breakout candle estimates the option stop. `
+    + `Option trades trigger the stop or experimental 1.5R target (unvalidated). Planned fallback at 15:15 IST. `
     + `Paper only - never a real order. Exit prices are estimates based on observed trades. Feed gaps can leave tickets unresolved. `
-    + (o.record == null ? "15m record unavailable." : `15m record (legacy 60m excluded): <b>${rec.closed || 0}</b> closed${won}, <b style="color:${col(rec.net || 0)}">${esc(money(rec.net || 0))}</b>`
+    + (o.record == null ? "15m record unavailable." : `15m record (1.5R only): <b>${rec.closed || 0}</b> closed${won}, <b style="color:${col(rec.net || 0)}">${esc(money(rec.net || 0))}</b>`
     + (td.closed ? ` &middot; today ${esc(money(td.net))}` : "")) + `</p>`
     + (o.journal_15m?.status ? `<p class="bc-sub"><b>${esc(o.journal_15m.status)}</b></p>` : "")
-    + (o.history_error ? `<p class="bc-sub">History for the wide-day check: ${esc(o.history_error)}</p>` : "") + rows + orbLegacy(o.legacy_60m);
+    + (o.history_error ? `<p class="bc-sub">History for the wide-day check: ${esc(o.history_error)}</p>` : "") + rows
+    + orbLegacy(o.legacy_15m, "15m without target") + orbLegacy(o.legacy_60m);
 }
 
 // GATE TRACKS (the user, 16 Oct 2026, after AITOS's "gate tracks" screen: "yes" to drawing the tool's own checks that

@@ -1,10 +1,14 @@
 """Offline NIFTY 15m paper ORB fixtures, with optional local study parity."""
 import datetime as dt
+import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 
 os.environ["TRADING_TOOL_HOME"] = tempfile.mkdtemp()
+os.environ["TRADING_TOOL_LOGS"] = os.path.join(os.environ["TRADING_TOOL_HOME"], "logs")
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
@@ -185,7 +189,7 @@ base["candles"] = forming
 before = dict(base)
 out = orb.apply(base, ev, "NIFTY")
 R = out["spot"] - 22520.0
-check("a call at the money, stop at the candle's low, the one required target out of reach (50 x the risk)",
+check("a call at the money, stop at the candle's low, original 50R gate",
       out["option_type"] == "CE" and out["index_stop_loss"] == 22520.0 and out["target_basis"] == "rule"
       and out["index_targets"][2] == round(out["spot"] + 50 * R, 2), (out.get("index_stop_loss"), out.get("index_targets")))
 check("its own system and name, no cooldown", out["rule"]["system"] == "orb" and out["rule"]["label"] == "Nifty ORB 15m"
@@ -244,8 +248,8 @@ def advance(desk, end):
 feed = FakeFeed()
 desk = orb.PaperDesk(feed)
 desk.hist["NIFTY"] = (DAY, stats)
-check("its own log, orb_15m_trades.csv, beside the account's trades.csv - no listener, no re-arm, one lot",
-      desk.book.path.endswith("orb_15m_trades.csv") and desk.book.listeners == [] and desk.book.auto_rearm is False
+check("its own log, orb_15m_1p5r_trades.csv, beside the account's trades.csv - no listener, no re-arm, one lot",
+      desk.book.path.endswith("orb_15m_1p5r_trades.csv") and desk.book.listeners == [] and desk.book.auto_rearm is False
       and desk.book.lots_for("NIFTY") == config.lot_choices("nse_index")[0])
 check("Nifty only", desk.indices() == ("NIFTY",) and desk.step("SENSEX", dict(base)) == [])
 fresh = dict(base)
@@ -300,7 +304,38 @@ def start(f, offset=0):
 
 def paths(f):
     folder = Path(tickets.trade_log.user_log_path(f.email, f.market)).parent
-    return folder/"orb_trades.csv", folder/"orb_15m_trades.csv"
+    return folder/"orb_trades.csv", folder/"orb_15m_1p5r_trades.csv", folder/"orb_15m_trades.csv"
+
+
+# Replay the original placement through the same ticket gates on independent books.
+for low in (22520., 22519.95):
+    original = start(account("original-"+str(low)))
+    current = start(account("current-"+str(low)))
+    bars = forming.copy()
+    bars.loc[bars.index[-2], "Low"] = low
+    original.feed.candles = current.feed.candles = bars
+    signal = orb.evaluate("NIFTY", bars, now=CLOCK["now"], stats=stats)
+
+    def placement(r):
+        return orb.trend_rider.place(dict(base), dict(out["rule"], target_r=r), signal,
+                                     {"target_r": r}, None, "the opening range breakout", lambda *_: [])
+
+    old = placement(50.)
+    new = orb.apply(base, signal, "NIFTY")
+    assert old["index_targets"] == new["index_targets"]
+    if low == 22519.95:
+        rounded = placement(1.5)
+        assert rounded["risk_points"] == 70.05 and rounded["index_targets"][2] == 22695.07
+        assert current.book._reward_hold("NIFTY", rounded)[0] == "low_rr"
+    assert original.book.update("NIFTY", old)[0]["kind"] == "opened"
+    assert current.step("NIFTY", fresh)[0]["kind"] == "opened"
+    for desk_case in (original, current):
+        trade = desk_case._open_trade("NIFTY")
+        assert (trade["option_type"], trade["strike"], trade["index_sl"], trade["premium_sl"]) == (
+            "CE", 22600., low, old["premium_stop_loss"])
+        assert trade["reward_risk"] == 1.5 and trade["premium_targets"] == [
+            round(120 + 1.5 * (120 - old["premium_stop_loss"]), 2)]
+    check(f"original and current entry, strike and stops agree at low {low}", True)
 
 
 f = account("tick")
@@ -348,13 +383,14 @@ def blocked(f, field, state, offset):
     assert snapshot() == before
 
 
-for i, field in enumerate(("legacy_60m","journal_15m")):
+for i, field in enumerate(("legacy_60m","journal_15m","legacy_15m")):
     for kind, data in (("premium", opened), ("index", spot)):
         f = account(field+kind)
         path = paths(f)[i]
         path.write_bytes(data)
-        blocked(f, field, "unresolved", 0)
-        blocked(f, field, "unresolved", 1)
+        state = "malformed or inconsistent" if i == 1 and kind == "index" else "unresolved"
+        blocked(f, field, state, 0)
+        blocked(f, field, state, 1)
         check(field+" "+kind+" orphan survives both restarts without quotes or writes", path.read_bytes() == data)
     # An externally supplied matched close releases the hold only on later days.
     f = account(field+"resolved")
@@ -364,7 +400,7 @@ for i, field in enumerate(("legacy_60m","journal_15m")):
     assert d.public()[field]["state"] == "unresolved"
     path.write_bytes(closed)
     assert d.step("NIFTY", fresh)[0]["kind"] == "opened"
-    if i == 0:
+    if i != 1:
         check("legacy closed record separate from current open", d.public()[field]["record"]["closed"] == 1
               and d.public()["record"]["closed"] == 0 and path.read_bytes() == closed)
     rows = list(csv.reader(io.StringIO(closed.decode())))
@@ -395,6 +431,35 @@ for i, field in enumerate(("legacy_60m","journal_15m")):
     path.rename(path.with_suffix(".aside"))
     assert not d.step("NIFTY", fresh) and d.public()[field]["state"] == "missing after use"
     check(field+" rejects corrupt, unreadable and disappeared journals", not path.exists())
+
+# Previous 15m logs used three placeholder rungs. Keep them byte-for-byte.
+rows = list(csv.DictReader(io.StringIO(closed.decode())))
+prior_csv = io.StringIO()
+writer = csv.DictWriter(prior_csv, fieldnames=tickets.trade_log.FIELDS)
+writer.writeheader()
+for row in rows:
+    writer.writerow(dict(row, t1=703.33, t2=1286.67, t3=1870., reward_risk=50.))
+old = prior_csv.getvalue().encode()
+f = account("prior-day")
+paths(f)[2].write_bytes(old)
+d = start(f)
+assert not d.step("NIFTY", fresh) and not paths(f)[1].exists()
+assert d.public()["legacy_15m"]["record"]["closed"] == 1 and not d.public()["record"]["closed"]
+assert start(f, 1).step("NIFTY", fresh) and paths(f)[2].read_bytes() == old
+f = account("misfiled")
+paths(f)[1].write_bytes(old)
+blocked(f, "journal_15m", "malformed or inconsistent", 1)
+for i in (0, 2):
+    f = account("race-prior-"+str(i))
+    d = start(f)
+    persist = d.current.persist
+    def late_prior(*args):
+        paths(f)[i].write_bytes(old)
+        return persist(*args)
+    with patch.object(d.current, "persist", late_prior):
+        assert not d.step("NIFTY", fresh) and not paths(f)[1].exists()
+    assert paths(f)[i].read_bytes() == old
+check("prior 15m stays separate and both old logs are rechecked at OPEN", True)
 
 f = account("legacy-closed")
 paths(f)[0].write_bytes(closed)
@@ -489,7 +554,7 @@ for mode in ("before", "false", "missing", "partial", "after", "wrong", "sync"):
     check("no publication on "+mode+" OPEN failure", True)
 
 
-for exit_path in ("stop", "time"):
+for exit_path in ("stop", "time", "target"):
     for mode in ("before", "false", "partial", "after", "sync"):
         f = account(exit_path+"-"+mode)
         d = start(f)
@@ -503,7 +568,7 @@ for exit_path in ("stop", "time"):
                 events = d.step("NIFTY", fresh)
                 assert not any(e["kind"] == "closed" for e in events)
             else:
-                f.tick(trade["premium_sl"] - 1)
+                f.tick(trade["premium_sl"] - 1 if exit_path == "stop" else trade["premium_targets"][0]+1)
                 d.price_tick()
             emit.assert_not_called()
         pub = d.public()
@@ -528,6 +593,119 @@ def running(tag):
     assert d.step("NIFTY", fresh)[0]["kind"] == "opened"
     return d, f, d._open_trade("NIFTY")["premium_sl"]
 
+
+# Pass actual JSON snapshots through the dashboard without a server or browser.
+d, f, _ = running("dashboard")
+f.tick(132.25)
+f.tick(999., token=TOKEN+1)
+d.step("NIFTY", dict(fresh, spot=23000., live_ltp=888.))
+marked = d.public()
+assert marked["by_index"]["NIFTY"]["ticket"]["now"] == 132.25
+CLOCK["now"] += dt.timedelta(seconds=6)
+f.tick(140.)
+lost = d.public()
+assert lost["journal_15m"]["state"] == "unresolved" and lost["by_index"]["NIFTY"]["ticket"] is None
+assert not d.book.closed
+page = Path(HERE, "web_server.py").read_text()
+js = ("const CCY = 'INR';\n"
+      + page[page.index("const num=(v,d=2)=>"):page.index("\n", page.index("const esc=s=>"))]
+      + page[page.index("function ccySym("):page.index("function money2(")]
+      + page[page.index("function orbLegacy("):page.index("// GATE TRACKS")]
+      + "const snapshots = JSON.parse(require('fs').readFileSync(0, 'utf8'));"
+        "console.log(JSON.stringify(snapshots.map(orb => orbDash({orb}))));")
+node = shutil.which("node") or "/opt/homebrew/bin/node"
+rendered = subprocess.run([node, "-e", js], input=json.dumps([marked, lost], allow_nan=False),
+                          text=True, stdout=subprocess.PIPE, check=True, timeout=15)
+opened_html, gap_html = json.loads(rendered.stdout)
+assert all(part in opened_html for part in ("22600 CE", "Frozen option entry 120.00", "Premium stop ≤ 85.00",
+                                           "Premium target ≥ 172.50", "Last premium 132.25",
+                                           "Index reference only 22,520.00"))
+assert "Observation gap" in gap_html and "no trade open" in gap_html
+assert all(part not in gap_html for part in ("Last premium", "Frozen option entry", "Index reference only"))
+check("dashboard uses frozen index stop and exact contract mark, clears both after a gap", True)
+
+# The put's floor-clipped stop makes the generic delta projection wrong.
+f = account("target-put")
+d = start(f)
+f.candles = frame(today_rows[:5] + [(22450, 22460, 22400, 22410), (22410, 22420, 22400, 22415)])
+f.chain_toks["NIFTY"]["map"] = {(22400, "PE"): TOKEN}
+f.tick(10.)
+assert d.step("NIFTY", dict(fresh, spot=22410., atm_strike=22400))[0]["kind"] == "opened"
+tk = d.public()["by_index"]["NIFTY"]["ticket"]
+assert (tk["option_type"], tk["index_stop"], tk["entry"], tk["stop"], tk["targets"]) == (
+    "PE", 22460., 10., .05, [24.92]), tk
+tk["targets"][0] = 20.  # a dashboard snapshot cannot change the trigger
+f.tick(24.91)
+d.price_tick()
+assert d._open_trade("NIFTY")
+f.tick(24.92)
+d.price_tick()
+check("PE exact rounded target after stop floor", d.book.closed[0]["status"] == orb.TARGET_STATUS)
+
+for case in ("jump", "stop-first", "before-cutoff", "at-cutoff"):
+    d, f, stop = running(case)
+    target = 172.5
+    f.tick(target+10, token=TOKEN+1)
+    f.tick(target-.01)
+    d.step("NIFTY", dict(fresh, spot=23000., live_ltp=999.))
+    tk = d.public()["by_index"]["NIFTY"]["ticket"]
+    assert (tk["entry"], tk["stop"], tk["targets"], tk["exit_at"], tk["index_targets"]) == (
+        120., 85., [target], "T1", None)
+    if "cutoff" in case:
+        advance(d, at("15:14:59"))
+        d.price_tick()
+        if case == "at-cutoff":
+            CLOCK["now"] = at("15:15:00")
+    if case == "stop-first":
+        f.tick(stop)
+    f.tick(target+3)
+    if case == "before-cutoff":
+        CLOCK["now"] = at("15:15:00")
+    f.tick(stop-1)
+    d.public()
+    d.price_tick()
+    expected = {"stop-first":orb.STOP_STATUS, "at-cutoff":orb.EXIT_STATUS}.get(case, orb.TARGET_STATUS)
+    row = d.book.closed[0]
+    assert row["status"] == expected and row["exit"] == (stop if case == "stop-first" else target+3)
+    with paths(f)[1].open(newline="") as stream:
+        first, last = csv.DictReader(stream)
+    assert first["reward_risk"] == last["reward_risk"] == "1.5"
+    assert first["t1"] == last["t1"] == str(target) and not last["t2"] and not last["t3"]
+    assert last["t1_hit"] == str(expected == orb.TARGET_STATUS) and last["sl_hit"] == str(expected == orb.STOP_STATUS)
+    again = orb.PaperDesk(f)
+    assert again.public()["record"]["net"] == row["pnl"] and again.public()["journal_15m"]["blocked"]
+    check("CE frozen premium and first observed exit "+case, True)
+
+for case in ("predates", "stale", "gap", "disconnect", "expiry"):
+    f = account("target-"+case)
+    d = start(f)
+    f.tick(age=2)
+    assert d.step("NIFTY", fresh)
+    if case == "gap":
+        CLOCK["now"] += dt.timedelta(seconds=6)
+    f.tick(200, age={"predates":1, "stale":6}.get(case, 0))
+    if case == "disconnect":
+        f.streamer.connected = False
+    if case == "expiry":
+        f.chain_toks["NIFTY"]["expiry"] = "2026-12-16"
+    d.price_tick()
+    assert not d.book.closed and d.public()["journal_15m"]["state"] == "unresolved"
+    check("unsafe target remains unresolved "+case, True)
+
+d, f, _ = running("altered-open")
+path = paths(f)[1]
+with path.open(newline="") as stream:
+    original, = csv.DictReader(stream)
+with path.open("w", newline="") as stream:
+    writer = csv.DictWriter(stream, fieldnames=tickets.trade_log.FIELDS)
+    writer.writeheader()
+    writer.writerow(dict(original, strike=22800))
+before_edit = path.read_bytes()
+assert not d.public()["by_index"]["NIFTY"]["ticket"]
+f.tick(200.)
+d.price_tick()
+check("same ID with changed contract blocks publication and close",
+      not d.book.closed and path.read_bytes() == before_edit)
 
 f = account("after-hours")
 d = start(f)
