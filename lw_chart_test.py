@@ -112,7 +112,7 @@ else:
                      + [fn(n) for n in ("selectedSpot", "ccySym", "ccyLocale", "money", "openTicketFor", "ticketPnl", "onColour", "chBadge",
                                         "chBar", "chLine", "chLevels", "chWiden", "chColours", "chBuild", "chFill",
                                         "chLevelsApply", "chView", "chartZoom", "chartReset", "chKite", "chLegend",
-                                        "chKeys", "chCprOf", "chCpr", "chOrb", "chPaperRange", "chartDraw", "orbLegacy", "orbDash")])
+                                        "chKeys", "chCprOf", "chCpr", "chOrb", "chPaperEntry", "chPaperRange", "chartDraw", "orbLegacy", "orbDash")])
     prog = r"""
 const assert = require("assert");
 let CCY = "INR", TAB = "chart", LAST = {tickets: {}};
@@ -139,6 +139,7 @@ function Series(kind, pane){
     applyOptions(){}};
 }
 const window = {LightweightCharts: {
+  createSeriesMarkers(s){ return {setMarkers(data){ s.markers = data; }}; },
   ColorType: {Solid: 0}, CrosshairMode: {Normal: 0}, LineStyle: {Solid: 0, Dotted: 1, Dashed: 2, SparseDotted: 4},
   CandlestickSeries: "candles", LineSeries: "line", HistogramSeries: "hist",
   createChart(el, o){
@@ -281,6 +282,16 @@ assert.deepStrictEqual(range().times,[start+900+IST_S]);
 CH.data.candles[0][2] = NaN; assert(!range().times);
 CH.data.candles[0][2] = 108;
 CH.data.candles.splice(1,1); assert(!range().times);
+// An empty fetch goes through chartDraw's early return, outside the normal overlay refresh.
+LWC.orbMarkers.setMarkers([{time:start+900+IST_S}]);
+LWC.orbMarker = "previous";
+const oldData = CH.data;
+CH.data = null;
+chartDraw();
+assert.deepStrictEqual(LWC.s.candles.markers,[]);
+assert.strictEqual(LWC.orbMarker,undefined);
+assert.doesNotMatch(EL.cvcpr.textContent,/₹|book stamp/);
+CH.data = oldData;
 CH.key = "SENSEX"; assert(!range().times);
 CH.key = "NIFTY";
 INDIA_CHARTS = false;

@@ -631,6 +631,7 @@ f.candles = frame(today_rows[:5] + [(22450, 22460, 22400, 22410), (22410, 22420,
 f.chain_toks["NIFTY"]["map"] = {(22400, "PE"): TOKEN}
 f.tick(10.)
 assert d.step("NIFTY", dict(fresh, spot=22410., atm_strike=22400))[0]["kind"] == "opened"
+put_open = d.public()
 tk = d.public()["by_index"]["NIFTY"]["ticket"]
 assert (tk["option_type"], tk["index_stop"], tk["entry"], tk["stop"], tk["targets"]) == (
     "PE", 22460., 10., .05, [24.92]), tk
@@ -641,6 +642,108 @@ assert d._open_trade("NIFTY")
 f.tick(24.92)
 d.price_tick()
 check("PE exact rounded target after stop floor", d.book.closed[0]["status"] == orb.TARGET_STATUS)
+
+# Exercise the assembled India chart with the desk's actual wire shape, including a retained close.
+import web_server
+
+def chart_bars(df):
+    return [[int(t.timestamp()), *row] for t, *row in df.itertuples(name=None)]
+
+chart_page = web_server.PAGE
+chart_js = "\n".join(next(line for line in chart_page.splitlines() if line.startswith(prefix))
+                     for prefix in ("const IST_S =", "const OC_STEP =")) + "\n"
+chart_js += chart_page[chart_page.index("const num=(v,d=2)=>"):chart_page.index("const esc=s=>")]
+chart_js += chart_page[chart_page.index("function chPaperRange("):chart_page.index("function chCpr(")]
+fixtures = [marked, lost, put_open, d.public(), chart_bars(forming), chart_bars(f.candles)]
+chart_js += r"""
+const assert = require("assert");
+const [call, lost, put, closed, bars, putBars] = JSON.parse(require("fs").readFileSync(0,"utf8"));
+const now = call.by_index.NIFTY.asof, market = "nse_index";
+Date.now = () => now*1000;
+const CH = {key:"NIFTY", tf:"15m", at:Date.now(), data:{index:"NIFTY",market,interval:"15m",candles:bars}};
+const LAST = {market,feed:"ok",market_open:true,stale:false};
+const box = {}, $ = () => box;
+const series = () => ({setData(rows){this.rows = rows}});
+const LWC = {s:{orbHigh:series(),orbLow:series()},orbMarkers:{setMarkers(rows){this.rows = rows}}};
+function draw(orb=call, marker=false){
+  LAST.orb = orb;
+  chOrb();
+  assert.equal(LWC.orbMarkers.rows.length, marker ? 1 : 0, box.textContent);
+  if(marker){
+    assert.equal(LWC.orbMarkers.rows[0].time,bars.at(-1)[0]+IST_S);
+    assert.match(LWC.orbMarkers.rows[0].text,/Paper book-stamp candle 10:45:40/);
+    assert.equal(LWC.orbMarkers.rows[0].position,"aboveBar");
+    assert(!("price" in LWC.orbMarkers.rows[0]));
+  }
+  return box.textContent;
+}
+assert.match(draw(call,true),/Open paper .*22600 CE.*₹120.00.*1.5R.*₹172.50.*Paper book stamp 10:45:40 IST.*Recorded NIFTY spot 22,590.00 points/);
+assert(LWC.s.orbHigh.rows.every(x=>x.value===22560) && LWC.s.orbLow.rows.every(x=>x.value===22440));
+assert.match(draw(lost),/Unresolved/);
+CH.data.candles = putBars;
+assert.match(draw(put,true),/22400 PE.*₹10.00.*₹24.92/);
+assert.match(draw(closed,true),/Closed paper .*22400 PE.*₹24.92/);
+const clone = o => JSON.parse(JSON.stringify(o));
+const restart = clone(closed);
+restart.by_index.NIFTY.ticket = null;
+assert.match(draw(restart),/closed .*unavailable/);
+CH.tf = CH.data.interval = "5m";
+CH.data.candles = bars.flatMap((b,i)=>i===bars.length-1 ? [b] : [0,300,600].map(s=>[b[0]+s,...b.slice(1)]));
+assert.match(draw(call,true),/₹172.50/);
+CH.tf = "15m";
+assert.doesNotMatch(draw(),/₹/);
+CH.data.interval = "15m";
+CH.data.candles = bars;
+function patch(reading={}, ticket={}, top={}){
+  draw(call,true); // Every rejection must remove an existing marker.
+  const o = clone(call), r = o.by_index.NIFTY;
+  Object.assign(r.ticket,ticket);
+  Object.assign(r,reading);
+  return draw(Object.assign(o,top));
+}
+for(const k of ["entry","stop","targets","expiry","strike","index","option_type","open","status","tracked_on",
+                "system","reward_risk","trade_id","index_targets","exit_at","cfd"])
+  assert.doesNotMatch(patch({},{[k]:undefined}),/₹/);
+for(const p of [{entry:NaN},{entry:"120"},{stop:120},{stop:-1},{targets:[Infinity]},{targets:[171]},{targets:[172.501]},
+                {targets:[172.5,200]},{targets:[]},{targets:null},{strike:0},{expiry:"2026-02-30"},
+                {expiry:"2026-12-06"},{index:"SENSEX"},{option_type:"PE"},{status:"CLOSED"},{open:false},
+                {tracked_on:"index"},{system:"rules"},{trade_id:"NIFTY-20261206-104540"},{reward_risk:2}])
+  assert.doesNotMatch(patch({},p),/₹/);
+for(const p of [{entry_time:null},{entry_time:"10:45:41"},{entry_time:"10:44:00"},{entry_time:"bad"},
+                {entry_spot:null},{entry_spot:120},{entry_spot:Infinity}])
+  assert.match(patch({},p),/₹172.50.*location unavailable/);
+for(const p of [{asof:now-100},{asof:now+1},{range_high:1},{bar_close:null},{first:null},{ready:false},
+                {source:"other"},{wide:false},{session:"2026-12-06"},{ticket:null}])
+  assert.doesNotMatch(patch(p),/₹/);
+for(const p of [{version:"orb_15m"},{journal_15m:null},{legacy_15m:{blocked:true}},{today:null}])
+  assert.doesNotMatch(patch({},{},p),/₹/);
+for(const [obj,key,value] of [[LAST,"stale",true],[LAST,"market_open",false],[LAST,"feed","unknown"],
+    [CH,"at",0],[CH,"failed",true],[CH,"key","SENSEX"],[CH,"tf","1d"],[CH.data,"index","BANKNIFTY"],
+    [CH.data,"candles",[]],[CH.data,"market","crypto"]]){
+  const old = obj[key];
+  draw(call,true);
+  obj[key] = value;
+  assert.doesNotMatch(draw(),/₹/);
+  obj[key] = old;
+}
+const pending = clone(call), r = pending.by_index.NIFTY;
+pending.journal_15m = {state:"absent",blocked:false};
+r.ticket = null;
+assert.match(draw(pending),/breakout close .*no confirmed/);
+r.first = null;
+assert.match(draw(pending),/15m close .*above 22,560.00 .*below 22,440.00 .*no confirmed/);
+r.wide = false;
+assert.match(draw(pending),/Narrow day/);
+r.wide = null;
+assert.match(draw(pending),/check unavailable/);
+draw(call,true);
+assert.doesNotMatch(draw(null),/₹/);
+draw(call,true);
+Date.now = () => (now+18000)*1000;
+assert.doesNotMatch(draw(),/₹/);
+"""
+subprocess.run([node, "-e", chart_js], input=json.dumps(fixtures, allow_nan=False), text=True, check=True, timeout=15)
+check("PaperDesk to chart, 5m and 15m, retained close, gaps and invalid snapshots", True)
 
 for case in ("jump", "stop-first", "before-cutoff", "at-cutoff"):
     d, f, stop = running(case)

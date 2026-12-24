@@ -9971,6 +9971,7 @@ function chPaperRange(d, state, now){
      state.stale || !state.market_open || Date.parse(r.bar_close)/1000 !== close)
     return {note:"Paper ORB 15m stale or outside session"};
   // The chart can use deeper or 5m history. Require agreement, never derive the paper levels from it.
+  if(!Array.isArray(d.candles) || !d.candles.every(Array.isArray)) return unavailable;
   const rows = d.candles.filter(b => b[0] >= start);
   if(!rows.length || rows.at(-1)[0] !== Math.floor(now/step)*step ||
      !rows.every((b,i) => b[0] === start+i*step)) return unavailable;
@@ -9982,16 +9983,81 @@ function chPaperRange(d, state, now){
   return {times:rows.slice(900/step).map(b=>b[0]+IST_S), high:r.range_high, low:r.range_low,
           note:`Paper ORB · ${session} 09:15–09:30 IST · High ${num(r.range_high)} · Low ${num(r.range_low)}`};
 }
+// Only decorate an agreed, fresh range. The paper desk owns both the contract and its frozen premiums.
+function chPaperEntry(d,state,now){
+  const o = state.orb, r = o.by_index.NIFTY, j = o.journal_15m, t = r.ticket;
+  const unavailable = {note:"Paper entry and target unavailable"};
+  if(d.interval !== CH.tf || d.error || state.feed !== "ok" || state.stale !== false ||
+     state.market_open !== true || r.on !== true || r.ready !== true) return unavailable;
+  if(j?.state === "unresolved") return {note:"Unresolved paper record · entry and target unavailable"};
+  if(![j,o.legacy_15m,o.legacy_60m].every(x => ["absent","valid"].includes(x?.state)) ||
+     o.legacy_15m.blocked !== false || o.legacy_60m.blocked !== false) return unavailable;
+  const closed = j.state === "valid" && j.blocked === true && o.today?.closed === 1;
+  // A retained closed ticket can be checked against the close. Never reconstruct it from last.
+  const last = Array.isArray(o.last) && o.last[0];
+  if(closed && !(t?.open === false && typeof t.status === "string" && t.status.startsWith("CLOSED") && last?.date === r.session &&
+     last.index === "NIFTY" && last.status === t.status && last.option_type === t.option_type &&
+     Number(last.strike) === t.strike && Number(last.entry) === t.entry))
+    return {note:"Paper trade closed · entry location and target unavailable"};
+  if(!closed && o.today?.closed !== 0) return unavailable;
+
+  const f = r.first;
+  const clock = hm => Date.parse(r.session+"T"+hm+"+05:30")/1000;
+  const trigger = typeof f?.at === "string" && /^\d\d:\d\d$/.test(f.at) ? clock(f.at) : NaN;
+  if(f !== null && (r.wide !== true || ![1,-1].includes(f?.side) || !(trigger >= clock("09:45") &&
+     trigger <= clock("15:00") && trigger <= now && trigger % 900 === 0))) return unavailable;
+  if(t === null && j.blocked === false){
+    if(r.wide === false) return {note:"Narrow day · no paper trade"};
+    if(r.wide !== true) return {note:"Wide-day check unavailable · no confirmed entry"};
+    if(f) return {note:`${f.at} IST breakout close · no confirmed paper entry or target`};
+    if(now >= clock("15:00")) return {note:"No qualifying close by 15:00 IST · no paper trade"};
+    return {note:`Wide day · first qualifying 15m close (09:45–15:00 IST) above ${num(r.range_high)} (CE) or below ${num(r.range_low)} (PE) · no confirmed entry or target`};
+  }
+
+  const target = t?.targets?.[0];
+  if(!t || j.state !== "valid" || j.blocked !== true || !f ||
+     (!closed && (now >= clock("15:15") || t.status !== "OPEN" || t.open !== true)) ||
+     t.index !== "NIFTY" || t.system !== "orb" || t.cfd !== false || t.index_targets !== null || t.exit_at !== "T1" ||
+     t.tracked_on !== "premium" || t.option_type !== (f.side === 1 ? "CE" : "PE") ||
+     !Number.isSafeInteger(t.strike) || t.strike <= 0 ||
+     typeof t.expiry !== "string" || !/^\d{4}-\d\d-\d\d$/.test(t.expiry) || t.expiry < r.session ||
+     !Number.isFinite(Date.parse(t.expiry)) || new Date(t.expiry).toISOString().slice(0,10) !== t.expiry ||
+     t.reward_risk !== 1.5 || !Array.isArray(t.targets) || t.targets.length !== 1 ||
+     ![t.entry,t.stop,target].every(Number.isFinite) || !(0 < t.stop && t.stop < t.entry && t.entry < target) ||
+     Number(target.toFixed(2)) !== target || Math.abs(target - (t.entry + 1.5*(t.entry-t.stop))) > .00500001 ||
+     typeof t.trade_id !== "string" || !t.trade_id.startsWith("NIFTY-"+r.session.replaceAll("-","")+"-") ||
+     !/^NIFTY-\d{8}-\d{6}$/.test(t.trade_id)) return unavailable;
+
+  const premium = `${closed ? "Closed" : "Open"} paper · ${t.strike} ${t.option_type} · expiry ${t.expiry} · Option premium entry ₹${num(t.entry)} · Frozen premium target (1.5R) ₹${num(target)}`;
+  // entry_time is the paper book stamp, not the signal close or the option's last trade time.
+  const stamp = typeof t.entry_time === "string" && /^\d\d:\d\d:\d\d$/.test(t.entry_time) ? clock(t.entry_time) : NaN;
+  const step = OC_STEP[d.interval], bucket = Math.floor(stamp/step)*step;
+  const bar = d.candles.find(b => b[0] === bucket);
+  if(!(stamp >= trigger && stamp <= trigger+120 && stamp <= now) ||
+     !t.trade_id.endsWith("-"+t.entry_time.replaceAll(":","")) ||
+     !bar || bar.length < 5 || !bar.slice(1,5).every(Number.isFinite) || !Number.isFinite(t.entry_spot) ||
+     !(bar[3] > 0 && bar[3] <= Math.min(bar[1],bar[4],t.entry_spot) && Math.max(bar[1],bar[4],t.entry_spot) <= bar[2]))
+    return {note:premium+" · Index entry location unavailable"};
+  return {note:premium+` · Paper book stamp ${t.entry_time} IST · Recorded NIFTY spot ${num(t.entry_spot)} points · Marker identifies the candle only`,
+          marker: {time:bucket+IST_S, position:"aboveBar", shape:"circle", color:"#3985db",
+                   text:(closed ? "Closed · " : "")+"Paper book-stamp candle "+t.entry_time}};
+}
 function chOrb(){
   if(!LWC.s?.orbHigh) return;
-  const r = chPaperRange(CH.data, LAST, Date.now()/1000);
+  const now = Date.now()/1000, r = chPaperRange(CH.data, LAST, now);
+  const entry = r.times ? chPaperEntry(CH.data,LAST,now) : null;
+  const marker = JSON.stringify(entry?.marker);
+  if(marker !== LWC.orbMarker){
+    LWC.orbMarkers?.setMarkers(entry?.marker ? [entry.marker] : []);
+    LWC.orbMarker = marker;
+  }
   const sig = JSON.stringify([r.times,r.high,r.low]);
   if(LWC.orbSig !== sig){
     for(const [series,value] of [[LWC.s.orbHigh,r.high],[LWC.s.orbLow,r.low]])
       series.setData((r.times || []).map(time => ({time,value})));
     LWC.orbSig = sig;
   }
-  $("cvcpr").textContent = r.note;
+  $("cvcpr").textContent = r.note + (entry ? " · "+entry.note : "");
 }
 function chCpr(bars, C){
   if(INDIA_CHARTS) return chOrb();
@@ -10096,6 +10162,8 @@ function chBuild(mode, C){
   if(INDIA_CHARTS){
     const orbLine = (color,title) => chart.addSeries(LW.LineSeries, {...over, color,title,
       lineStyle:LW.LineStyle.Dashed, pointMarkersVisible:true, pointMarkersRadius:1.5});
+    LWC.orbMarkers = LW.createSeriesMarkers(s.candles, [], {autoScale:false});
+    LWC.orbMarker = undefined;
     s.orbHigh = orbLine(C.up,"ORB high");
     s.orbLow = orbLine(C.down,"ORB low");
     LWC.orbSig = null;
@@ -10293,6 +10361,8 @@ function chartDraw(){
       $("cvwait").textContent = d ? "No candles available" : "waiting for candles…";
       LWC.context.fill([],CH.tf,false,null,[]);
       LWC.orbSig = null;
+      LWC.orbMarkers?.setMarkers([]);
+      LWC.orbMarker = undefined;
       $("cvcpr").textContent = CH.key === "NIFTY" && CH.tf !== "1d" ? "Paper ORB 15m unavailable" : "";
       chLevelsApply(null,C);
     } else $("cvwait").textContent = "waiting for candles…";
