@@ -678,14 +678,14 @@ BIG_CANDLE_CHOICES = ("off", "on")
 BIG_CANDLE_DEFAULT = "off"
 
 # THE NIFTY OPENING RANGE BREAKOUT, ON PAPER (orb_paper.py; the user, 5 Dec 2026: "build nifty orb on paper and
-# restart", after orb_sweep_study.py). Exactly the setting that passed there for Nifty: the range is the first
-# range_min minutes (09:15-10:15); the first 15-minute candle from the 10:15 one that CLOSES beyond it, up to the
+# restart", after orb_sweep_study.py). New 15m paper variant (the study used 60m): the range is the first
+# range_min minutes (09:15-09:30); the first 15-minute candle from the 09:30 one that CLOSES beyond it, up to the
 # last_close close - a call above, a put below; only on a WIDE day (the range, as a share of the previous adr_days
 # days' average daily range, at least the median of the previous width_days days' same share); stop at the breakout
-# candle's other end; no target - out at `exit`; one a day. Its own paper book (orb_trades.csv), one lot, NO listener:
+# candle's other end; no target - out at `exit`; one a day. Its own paper book (orb_15m_trades.csv), one lot, NO listener:
 # never a real order, never the index's slot. safety_r only puts the ticket's one required target out of reach (50 x
-# the risk) - the exit is the stop or `exit`, as tested. Always on for the indices listed, paper only.
-ORB_PAPER = {"indices": ("NIFTY",), "range_min": 60, "last_close": (15, 0), "exit": (15, 15), "adr_days": 20,
+# the risk) - the exit is the stop or `exit`. Always on for the indices listed, paper only.
+ORB_PAPER = {"indices": ("NIFTY",), "range_min": 15, "last_close": (15, 0), "exit": (15, 15), "adr_days": 20,
              "width_days": 60, "safety_r": 50.0, "history_days": 150}
 
 # WHICH EXPIRY A TICKET BUYS on an Indian index (the user, 28 Oct 2026: "build it, off by default, paper only").

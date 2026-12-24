@@ -9951,11 +9951,50 @@ function chLine(arr, bars){
 function chCprOf(){
   return ((((typeof LAST === "undefined" ? null : LAST) || {}).indices || {})[CH.key] || {}).cpr || null;
 }
-// THE CPR ON THE CHART (the user, 21 Oct 2026: "which is the best place to position cpr to understand it" -> "draw it on
-// the chart and remove from dashboard"): a shaded band from its bottom to its top across the candles of the session it
-// is for (today's, in the session - after the close it is the next session's and only its lines show), its three lines
-// on the price axis (chLevels), and the plain words under the chart. A reference - not part of the tool's signal.
+// Paper desk levels use the feed's REST clock. Chart bars are start-stamped in UTC seconds.
+function chPaperRange(d, state, now){
+  if(CH.key !== "NIFTY" || CH.tf === "1d" || d?.interval === "1d") return {note:""};
+  const unavailable = {note:"Paper ORB 15m unavailable"};
+  const step = OC_STEP[d?.interval], r = state?.orb?.by_index?.NIFTY;
+  if(![300,900].includes(step) || d.index !== CH.key || d.market !== "nse_index" ||
+     state?.market !== d.market || state.orb?.version !== "orb_15m" ||
+     !r?.ready || r.source !== "paper_rest_15m" ||
+     ![r.asof,r.range_high,r.range_low].every(Number.isFinite) ||
+     r.range_low <= 0 || r.range_high < r.range_low) return unavailable;
+  const midnight = Math.floor((now+IST_S)/86400)*86400;
+  const start = midnight+33300-IST_S, end = start+900;
+  const session = new Date(midnight*1000).toISOString().slice(0,10);
+  const close = Math.floor(now/900)*900;
+  if(now < end || now >= start+22500 || r.session !== session ||
+     r.asof < close || r.asof > now || now-r.asof > 90 || CH.failed ||
+     !Number.isFinite(CH.at) || CH.at/1000 > now || now-CH.at/1000 > 90 ||
+     state.stale || !state.market_open || Date.parse(r.bar_close)/1000 !== close)
+    return {note:"Paper ORB 15m stale or outside session"};
+  // The chart can use deeper or 5m history. Require agreement, never derive the paper levels from it.
+  const rows = d.candles.filter(b => b[0] >= start);
+  if(!rows.length || rows.at(-1)[0] !== Math.floor(now/step)*step ||
+     !rows.every((b,i) => b[0] === start+i*step)) return unavailable;
+  const opening = rows.slice(0,900/step);
+  if(!opening.every(([,o,h,l,c]) => [o,h,l,c].every(Number.isFinite) &&
+     l > 0 && l <= Math.min(o,c) && h >= Math.max(o,c))) return unavailable;
+  if(Math.abs(Math.max(...opening.map(b=>b[2]))-r.range_high) > .005 ||
+     Math.abs(Math.min(...opening.map(b=>b[3]))-r.range_low) > .005) return unavailable;
+  return {times:rows.slice(900/step).map(b=>b[0]+IST_S), high:r.range_high, low:r.range_low,
+          note:`Paper ORB · ${session} 09:15–09:30 IST · High ${num(r.range_high)} · Low ${num(r.range_low)}`};
+}
+function chOrb(){
+  if(!LWC.s?.orbHigh) return;
+  const r = chPaperRange(CH.data, LAST, Date.now()/1000);
+  const sig = JSON.stringify([r.times,r.high,r.low]);
+  if(LWC.orbSig !== sig){
+    for(const [series,value] of [[LWC.s.orbHigh,r.high],[LWC.s.orbLow,r.low]])
+      series.setData((r.times || []).map(time => ({time,value})));
+    LWC.orbSig = sig;
+  }
+  $("cvcpr").textContent = r.note;
+}
 function chCpr(bars, C){
+  if(INDIA_CHARTS) return chOrb();
   const s = LWC.s, box = $("cvcpr"), c = chCprOf();
   if(!s.cpr) return;
   let data = [];
@@ -9973,7 +10012,7 @@ function chCpr(bars, C){
   if(box){
     const h = c && c.bc != null ? `<b>CPR${c.for === "next" ? " for the next session" : " today"}:</b> `
       + `${num(c.bc, 0)} &ndash; ${num(c.tc, 0)} <span class="cvcpr-k">${esc((CPRWORD[c.kind] || "").toLowerCase())}</span> `
-      + `<span>${esc(cprSay(c))} ${INDIA_CHARTS ? "Dotted lines mark the CPR bounds and pivot." : "The shaded band on the chart is the CPR; the dotted lines its top, bottom and pivot."}</span>` : "";
+      + `<span>${esc(cprSay(c))} The shaded band on the chart is the CPR; the dotted lines its top, bottom and pivot.</span>` : "";
     if(box.innerHTML !== h) box.innerHTML = h;
   }
 }
@@ -9984,7 +10023,7 @@ function chLevels(d, TK, C){
     : ((d && d.levels) || {});
   const R = (d && d.room) || {};
   // the CPR (cpr.py; the user, 21 Oct 2026: "draw it on the chart") - today's, or the next session's after the close
-  const cp = typeof chCprOf === "function" ? chCprOf() : null, nx = cp && cp.for === "next" ? "next " : "";
+  const cp = !(typeof INDIA_CHARTS !== "undefined" && INDIA_CHARTS) && typeof chCprOf === "function" ? chCprOf() : null, nx = cp && cp.for === "next" ? "next " : "";
   return [[L.t1, "T1", C.up, "dash"], [L.t2, "T2", C.up, "dash"], [L.t3, "T3", C.up, "dash"],
           [L.stop, "SL", C.down, "dash"], [L.entry, "Entry", C.warn, "dash"],
           [R.up_to, "Room ↑", C.up, "dot"], [R.down_to, "Room ↓", C.down, "dot"],
@@ -10054,7 +10093,13 @@ function chBuild(mode, C){
   const tint = a => { const h = String(C.accent || "").trim(); const m = /^#?([0-9a-f]{6})$/i.exec(h);
     return m ? `rgba(${parseInt(m[1].slice(0, 2), 16)},${parseInt(m[1].slice(2, 4), 16)},${parseInt(m[1].slice(4, 6), 16)},${a})`
              : `rgba(77,148,232,${a})`; };
-  s.cpr = chart.addSeries(LW.BaselineSeries, {baseValue: {type: "price", price: 0}, lineWidth: 1,
+  if(INDIA_CHARTS){
+    const orbLine = (color,title) => chart.addSeries(LW.LineSeries, {...over, color,title,
+      lineStyle:LW.LineStyle.Dashed, pointMarkersVisible:true, pointMarkersRadius:1.5});
+    s.orbHigh = orbLine(C.up,"ORB high");
+    s.orbLow = orbLine(C.down,"ORB low");
+    LWC.orbSig = null;
+  } else s.cpr = chart.addSeries(LW.BaselineSeries, {baseValue: {type: "price", price: 0}, lineWidth: 1,
     topLineColor: tint(0.35), topFillColor1: tint(0.16), topFillColor2: tint(0.16),
     bottomLineColor: "rgba(0,0,0,0)", bottomFillColor1: "rgba(0,0,0,0)", bottomFillColor2: "rgba(0,0,0,0)",
     priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false});
@@ -10247,7 +10292,8 @@ function chartDraw(){
     if(INDIA_CHARTS){
       $("cvwait").textContent = d ? "No candles available" : "waiting for candles…";
       LWC.context.fill([],CH.tf,false,null,[]);
-      $("cvcpr").textContent = "";
+      LWC.orbSig = null;
+      $("cvcpr").textContent = CH.key === "NIFTY" && CH.tf !== "1d" ? "Paper ORB 15m unavailable" : "";
       chLevelsApply(null,C);
     } else $("cvwait").textContent = "waiting for candles…";
     if(LWC.drawn){ Object.values(LWC.s).forEach(x => x.setData([])); LWC.drawn = null; LWC.n = 0; }
@@ -10278,6 +10324,7 @@ function chartDraw(){
 }
 
 if(INDIA_CHARTS) setInterval(() => {
+  if(LWC.drawn && CH.data) chOrb();
   LWC.context?.status(CH.failed || Date.now()-CH.at > 90000);
   if(!OC.open) return;
   OC.context?.status(OC.failed);
@@ -12282,9 +12329,17 @@ function bigCandleDash(s, order){
 // opening range and whether it is a wide day, the breakout once it closes, the open paper ticket, and the record so far.
 // Paper only - its book has no listener, so it never places a real order. Its own slot on the home pane (#orbdash),
 // outside #kdash, so a phone shows it too.
+function orbLegacy(l){
+  if(!l || (!l.status && !l.record)) return "";
+  const r = l.record;
+  return `<div class="bc-h">Nifty ORB 60m &middot; legacy paper &middot; read only</div>`
+    + (l.status ? `<p class="bc-sub"><b>${esc(l.status)}</b></p>` : "")
+    + (r ? `<p class="bc-sub">60m record · ${r.closed} closed · ${r.priced} with P&amp;L · ${r.wins} won `
+      + `· ${r.priced ? esc(money(r.net)) : "P&amp;L unavailable"}</p>` : "");
+}
 function orbDash(s){
   const o = s && s.orb;
-  if(!o || !o.by_index) return "";
+  if(!o || o.version !== "orb_15m" || !o.by_index) return "";
   const rec = o.record || {}, td = o.today || {};
   const isOpen = tk => !!(tk && (tk.status === "OPEN" || tk.open));
   const col = v => v > 0 ? "var(--up)" : v < 0 ? "var(--down)" : "var(--ink-2)";
@@ -12305,17 +12360,18 @@ function orbDash(s){
       + `<span class="bc-say">${say(r)}</span>` + rangeLine(r)
       + (open ? `<span class="bc-trade">${tk.strike != null ? esc(String(tk.strike)) + " " : ""}${esc(tk.option_type || "")} &middot; `
                 + `${num(tk.entry, 2)}${tk.now != null ? ` &rarr; ${num(tk.now, 2)}` : ""}`
-                + `${tk.stop != null ? ` &middot; stop ${num(tk.stop, 2)}` : ""} &middot; out at 15:15</span>` : "")
+                + `${tk.stop != null ? ` &middot; stop ${num(tk.stop, 2)}` : ""} &middot; planned exit at 15:15</span>` : "")
       + `</div>`;
   }).join("");
   const won = rec.closed ? ` &middot; ${rec.wins} won` : "";
-  return `<div class="bc-h">Nifty ORB &middot; paper</div>`
-    + `<p class="bc-sub">The first hour's range (09:15&ndash;10:15), then the first 15-minute close beyond it up to 15:00, `
-    + `only on a wider-than-usual day; stop at that candle's other end, no target, out at 15:15, one a day. `
-    + `Paper only - never a real order. `
-    + `So far: <b>${rec.closed || 0}</b> closed${won}, <b style="color:${col(rec.net || 0)}">${esc(money(rec.net || 0))}</b>`
-    + (td.closed ? ` &middot; today ${esc(money(td.net))}` : "") + `.</p>`
-    + (o.history_error ? `<p class="bc-sub">History for the wide-day check: ${esc(o.history_error)}</p>` : "") + rows;
+  return `<div class="bc-h">Nifty ORB 15m &middot; paper</div>`
+    + `<p class="bc-sub">The first 15 minutes (09:15&ndash;09:30 IST), then the first 15-minute close beyond it up to 15:00, `
+    + `only on a wider-than-usual day; stop at that candle's other end, no target, planned exit at 15:15, one a day. `
+    + `Paper only - never a real order. Exit prices are estimates based on observed trades. Feed gaps can leave tickets unresolved. `
+    + (o.record == null ? "15m record unavailable." : `15m record (legacy 60m excluded): <b>${rec.closed || 0}</b> closed${won}, <b style="color:${col(rec.net || 0)}">${esc(money(rec.net || 0))}</b>`
+    + (td.closed ? ` &middot; today ${esc(money(td.net))}` : "")) + `</p>`
+    + (o.journal_15m?.status ? `<p class="bc-sub"><b>${esc(o.journal_15m.status)}</b></p>` : "")
+    + (o.history_error ? `<p class="bc-sub">History for the wide-day check: ${esc(o.history_error)}</p>` : "") + rows + orbLegacy(o.legacy_60m);
 }
 
 // GATE TRACKS (the user, 16 Oct 2026, after AITOS's "gate tracks" screen: "yes" to drawing the tool's own checks that

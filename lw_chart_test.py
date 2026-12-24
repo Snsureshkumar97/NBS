@@ -105,14 +105,14 @@ else:
     lines = SRC.splitlines()
     pick = lambda start: next(l for l in lines if l.startswith(start))
     page = "\n".join([pick("const esc=s=>"), pick("const num=(v,d=2)=>"), lines[lines.index(pick("const num=(v,d=2)=>")) + 1],
-                      pick("const INDIA_CHARTS = "), pick("const CH_VIEW = "), pick("const IST_S = "), pick("const OC_STEP = "),
+                      pick("const INDIA_CHARTS = ").replace("const ", "let "), pick("const CH_VIEW = "), pick("const IST_S = "), pick("const OC_STEP = "),
                       SRC[SRC.index("function rangeContext("):SRC.index("function ocMerge(")],
                       "const CH = {key:null, data:null, at:0, pinned:true};",
                       SRC[SRC.index("const LWC = {"):SRC.index("};", SRC.index("const LWC = {")) + 2]]
                      + [fn(n) for n in ("selectedSpot", "ccySym", "ccyLocale", "money", "openTicketFor", "ticketPnl", "onColour", "chBadge",
                                         "chBar", "chLine", "chLevels", "chWiden", "chColours", "chBuild", "chFill",
                                         "chLevelsApply", "chView", "chartZoom", "chartReset", "chKite", "chLegend",
-                                        "chKeys", "chartDraw")])
+                                        "chKeys", "chCprOf", "chCpr", "chOrb", "chPaperRange", "chartDraw", "orbLegacy", "orbDash")])
     prog = r"""
 const assert = require("assert");
 let CCY = "INR", TAB = "chart", LAST = {tickets: {}};
@@ -238,6 +238,59 @@ assert.ok(EL.cvwait.hidden === false && EL.cvwait.textContent === "waiting for c
 RANGE = {from: 100, to: 230};
 chartZoom(1/1.3);
 assert.deepStrictEqual([Math.round(RANGE.from), RANGE.to], [130, 230]);
+// A real paper reading, including the source and time of the REST frame.
+const start = Date.parse("2026-12-07T09:15:00+05:30")/1000;
+let now = start+905;
+Date.now = () => now*1000;
+const reading = {source:"paper_rest_15m",session:"2026-12-07",ready:true,asof:now,
+  range_high:110,range_low:90,bar_close:"2026-12-07T09:30:00+05:30"};
+const market = "nse_index", cp = {tc:120,bc:80,pivot:100,for:"today"};
+LAST = {market,market_open:true,stale:false,tickets:{},indices:{NIFTY:{cpr:cp}},
+        orb:{version:"orb_15m",by_index:{NIFTY:reading}}};
+Object.assign(CH,{key:"NIFTY",tf:"15m",at:Date.now(),data:{...mk(3),market,
+  candles:[[start-86400,90,95,85,91],[start,100,110,90,100],[start+900,100,200,50,110]]}});
+chartDraw();
+assert(!LWC.s.cpr);
+assert.deepStrictEqual(LWC.lines.map(l=>l.o.title),["T1","SL","Room ↑"]);
+assert.deepStrictEqual(LWC.s.orbHigh.data,[{time:start+900+IST_S,value:110}]);
+assert.strictEqual(LWC.s.orbLow.data[0].value,90);
+assert.match(EL.cvcpr.textContent,/Paper ORB/);
+for(const patch of [{session:"2026-12-04"},{asof:now-100},{asof:now+1},{source:"socket"},
+                    {ready:false},{range_high:111},{bar_close:null}]){
+  LAST.orb.by_index.NIFTY = {...reading,...patch};
+  chOrb();
+  assert(!LWC.s.orbHigh.data.length && !LWC.s.orbLow.data.length);
+  assert.match(EL.cvcpr.textContent,/unavailable|stale/);
+}
+LAST.orb.by_index.NIFTY = reading;
+const range = () => chPaperRange(CH.data,LAST,now);
+assert(!chPaperRange(CH.data,LAST,start+899).times);
+assert(!chPaperRange(CH.data,LAST,now+86400).times);
+CH.failed = true; assert(!range().times); CH.failed = false;
+LAST.stale = true; assert(!range().times); LAST.stale = false;
+CH.tf = "1d"; assert(!range().times);
+CH.tf = CH.data.interval = "5m";
+CH.data.candles = [[start,100,108,90,100],[start+300,100,110,95,100],
+                   [start+600,100,105,95,100],[start+900,100,150,50,110]];
+assert.deepStrictEqual(range().times,[start+900+IST_S]);
+CH.data.candles[0][2] = NaN; assert(!range().times);
+CH.data.candles[0][2] = 108;
+CH.data.candles.splice(1,1); assert(!range().times);
+CH.key = "SENSEX"; assert(!range().times);
+CH.key = "NIFTY";
+INDIA_CHARTS = false;
+LAST.market = "crypto"; assert(!range().times);
+assert.deepStrictEqual(chLevels(CH.data,null,{}).slice(-3).map(x=>x.label),["CPR top","CPR bottom","pivot"]);
+const blocked = orbDash({orb:{version:"orb_15m",by_index:{NIFTY:{}},
+  journal_15m:{status:"15m log unreadable. Blocked."},record:null,
+  legacy_60m:{status:"Legacy 60m unresolved OPEN <fixture>",record:{closed:3,priced:3,wins:2,net:150}}}});
+assert.match(blocked,/15m log unreadable/);
+assert.match(blocked,/Exit prices are estimates based on observed trades/);
+assert.match(blocked,/Feed gaps can leave tickets unresolved/);
+assert.match(blocked,/15m record unavailable/);
+assert.match(blocked,/60m record · 3 closed/);
+assert.match(blocked,/Legacy 60m unresolved OPEN &lt;fixture&gt;/);
+assert(!blocked.includes("exits only"));
 console.log("ok:chart");
 """
     r = subprocess.run([NODE, "-e", prog], capture_output=True, text=True, timeout=60)

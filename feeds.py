@@ -799,6 +799,7 @@ class Feed:
         self.opt_for = {}         # index name -> the trade_id that contract is for
         self.sug_tokens = {}      # index name -> (strike, type, token) suggested
         self.sug_px = {}          # index name -> that contract's live premium
+        self.orb_fetch_start = {}
         self.base_df = {}         # index name -> the completed REST candles
         self.base_oi = {}         # index name -> the last option-chain snapshot
         self.oi_hist = {}         # index name -> [(epoch, {strike: (call OI, put OI, call premium, put premium)})], a sample a minute, ~20 minutes
@@ -1218,6 +1219,7 @@ class Feed:
                         break
                     try:
                         self.stage = f"analyse:{name}"
+                        fetch_start = now_ist() if self.market == "nse_index" and name == "NIFTY" else None
                         rec, notes = fetch_recommendation(
                             self._provider_for(name, provider),
                             name, "15m",
@@ -1245,6 +1247,8 @@ class Feed:
                             evs = []
                         with self.lock:
                             self.base_df[name] = rec.get("candles")
+                            if fetch_start is not None:
+                                self.orb_fetch_start[name] = fetch_start
                             self.base_oi[name] = rec.get("option_chain")
                             prev = self.state["indices"].get(name) or {}
                             # Sellers, who moved and the CPR come from the per-second recompute only. Published
@@ -2942,6 +2946,11 @@ class Feed:
         if isinstance(ses, dict) and ses.get("recent"):
             ses["recent"] = [dict(r, live=r.get("trade_id") in live_ids) for r in ses["recent"]]
         return snap
+
+    def orb_frame(self, name):
+        """Atomic REST snapshot. A socket rollover cannot finalize a partial REST row."""
+        with self.lock:
+            return self.base_df.get(name), self.orb_fetch_start.get(name)
 
     def candles(self, name):
         """(DataFrame, recommendation) for the chart, or (None, None).

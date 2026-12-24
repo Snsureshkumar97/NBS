@@ -1926,7 +1926,7 @@ class TicketBook:
                        and rec.get("live_ltp") is not None)
         meta = config.INSTRUMENTS.get(rec["index"], {})
         stamp = now_ist()
-        book.trade = {
+        trade = {
             "index": rec["index"],
             "option_type": rec["option_type"],
             "strike": rec["suggested_strike"],
@@ -2005,6 +2005,22 @@ class TicketBook:
             # was already traded today - so the ticket can say why it is here.
             "strike_swap": rec.get("strike_swap"),
         }
+        self._commit_open(book, trade, rec, stamp)
+        self._day_cache = None          # it counts against today from now
+        self._contracts_cache = None    # and its strike is spoken for from now
+        self._emit("opened", book.trade)
+
+    def _commit_open(self, book, trade, rec, stamp):
+        self._remember_open(book, trade, stamp)
+        # Written to disk immediately rather than on close — if this dies
+        # mid-trade there is still proof the signal happened.
+        try:
+            trade_log.log_open(book.trade, rec, stamp, path=self.path)
+        except Exception:
+            pass
+
+    def _remember_open(self, book, trade, stamp):
+        book.trade = trade
         book.cooldown_waived = None
         book.waiver_applied = False
         book.trend_waiver_applied = False
@@ -2015,15 +2031,6 @@ class TicketBook:
             book.last_ticket_at = stamp
         # The previous ticket's streamed price is not this one's.
         book.live = None
-        # Written to disk immediately rather than on close — if this dies
-        # mid-trade there is still proof the signal happened.
-        try:
-            trade_log.log_open(book.trade, rec, stamp, path=self.path)
-        except Exception:
-            pass
-        self._day_cache = None          # it counts against today from now
-        self._contracts_cache = None    # and its strike is spoken for from now
-        self._emit("opened", book.trade)
 
     def _emit(self, kind, trade):
         for fn in list(self.listeners):
@@ -2031,6 +2038,13 @@ class TicketBook:
                 fn(kind, trade)
             except Exception:
                 pass
+
+    def _record_close(self, trade, rec, price, realized):
+        try:
+            trade_log.log_close(trade, rec, now_ist(), price, realized,
+                                path=self.path)
+        except Exception:
+            pass
 
     def _close(self, book, trade, price, rec):
         """Log a ticket that has stopped being OPEN, and bank its P&L."""
@@ -2045,11 +2059,7 @@ class TicketBook:
             realized = round((price - entry) * trade["lot_size"]
                              * trade.get("lots", 1), 2)
             self.session_net += realized
-        try:
-            trade_log.log_close(trade, rec, now_ist(), price, realized,
-                                path=self.path)
-        except Exception:
-            pass
+        self._record_close(trade, rec, price, realized)
         self._day_cache = None
         self._booked_cache = None        # a close changes today's booked P&L - the loss limit must see it now
         if trade.get("system") != "big_candle":       # the rules' own cooldown clock - not a big candle's exit

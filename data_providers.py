@@ -1502,6 +1502,8 @@ class KiteStreamer:
         # FULL mode: open interest and the order book, which QUOTE mode does not
         # carry for an F&O contract - wanted for the option chain's strikes.
         self._full_tokens = set()
+        self._orb_latest = {}
+        self._orb_watch = None
         self._book = {}            # instrument_token -> {ltp, oi, bid, ask, at}
         self.connected = False
         self.last_error = None
@@ -1590,6 +1592,8 @@ class KiteStreamer:
                 return
             self.last_error = None
             with self._lock:
+                self._orb_latest.clear()
+                self._orb_watch = None
                 self._stock_connected_at = time.time()
                 self.connected = True
                 toks = list(self._subscribed)
@@ -1611,10 +1615,13 @@ class KiteStreamer:
                     self.last_error = f"subscribe failed: {e}"
 
         def on_close(ws, code, reason):
-            self.connected = False
+            with self._lock:
+                self.connected = False
+                self._orb_watch = None
+                self._orb_latest.clear()
 
         def on_error(ws, code, reason):
-            self.connected = False
+            on_close(ws, code, reason)
             self.last_error = f"{code}: {reason}"
 
         kws.on_ticks = on_ticks
@@ -1704,6 +1711,18 @@ class KiteStreamer:
             if tok is None or int(tok) not in self._full_tokens:
                 continue
             tok = int(tok)
+            # ORB alone needs the ordered observations between feed polls.
+            # Keep the trade timestamp separate from packet receipt. A depth
+            # refresh may carry an old last price even on a healthy socket.
+            if self.connected:
+                obs = (tok, now, t.get("last_trade_time"), t.get("last_price"))
+                self._orb_latest[tok] = obs
+                watch = self._orb_watch
+                if watch is not None and watch[0] == tok:
+                    if len(watch[2]) >= 512:
+                        self._orb_watch = None   # overflow breaks observation continuity
+                    else:
+                        watch[2].append(obs)
             b = self._book.get(tok) or {}
             if t.get("last_price") is not None:
                 b["ltp"] = float(t["last_price"])
@@ -1728,6 +1747,25 @@ class KiteStreamer:
                 b["prev_close"] = float(prev)
             b["at"] = now
             self._book[tok] = b
+
+    def orb_begin(self, token):
+        """Arm a single paper watch atomically with its entry observation."""
+        with self._lock:
+            latest = self._orb_latest.get(token)
+            if (not self.connected or token not in self._full_tokens or not latest
+                    or latest[1] <= self._stock_connected_at):
+                raise ValueError("No current full quote")
+            self._orb_watch = (token, self._stock_connected_at, [])
+            return self._orb_watch, latest
+
+    def orb_drain(self, watch):
+        with self._lock:
+            if (not self.connected or self._orb_watch is not watch or
+                    watch[1] != self._stock_connected_at or watch[0] not in self._full_tokens):
+                raise ValueError("Paper watch interrupted")
+            batch = watch[2][:]
+            watch[2].clear()
+            return batch
 
     def book(self, token, max_age=None):
         """Latest streamed price, OI, best bid/ask and order flow (vwap, volume,

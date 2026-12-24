@@ -1,26 +1,8 @@
-"""
-orb_paper.py — the Nifty opening range breakout, on paper
-================================================================================
-The user, 5 Dec 2026, after pasting an Opening Range Breakout bot written for Delta Exchange: "can you try this for
-indianmarket", "with different possible scenerio till we be profitable" (orb_sweep_study.py, 4,050 settings an index,
-chosen on the years to 15 Aug 2025 and judged on the year after), then "build nifty orb on paper and restart".
+"""NIFTY 15m paper ORB. The historical 60m study and orb_trades.csv are legacy.
 
-THE RULE - exactly the Nifty setting that passed there (+143,009 / +10,482 per lot after costs, 9 of 13 half-years),
-on 15-minute candles (config.ORB_PAPER):
-  the RANGE: the high and low of the first range_min (60) minutes, 09:15-10:15 - a day without a full first hour is
-  not traded
-  a WIDE day only: the range as a share of the previous adr_days (20) days' average daily range (high - low) is at
-  least the median of the same share on the previous width_days (60) days with a full first hour - nothing from the
-  future; without that much history, no trade
-  the BREAKOUT: the first 15-minute candle from the 10:15 one that CLOSES above the range (a call) or below it (a put),
-  up to the 15:00 close - each side's first close beyond the range only, and a side whose stop would not sit on the
-  right side of that close is out for the day; the earlier side is the trade
-  stop at the breakout candle's OTHER end (a call's candle low, a put's candle high); NO target - out at 15:15; one a
-  day, at the at-the-money option of the nearest expiry, bought at the candle's close (in the first two minutes after
-  it, as every rule here is).
-It runs on its own paper book (orb_trades.csv beside the account's trades.csv): one lot, no re-arm and NO listener -
-nothing here can place a real order, and it never holds the index's slot from the rules' own tickets. The one target a
-ticket must carry is put at config.ORB_PAPER["safety_r"] (50) x the risk, out of reach; the exit is the stop or 15:15.
+Use the 09:15 IST bar and compare its width / prior ADR with the median
+of the preceding 60 comparable ratios. First subsequent close outside
+through 15:00, stop at that candle's other end, time exit at 15:15.
 """
 import datetime as dt
 import os
@@ -34,13 +16,14 @@ import config
 import tickets
 import trade_log
 import trend_rider
+from orb_records import Journal, JournalBusy, PaperJournal, UnverifiedWrite
 
 BAR = pd.Timedelta(minutes=15)
 OPEN = dt.time(9, 15)
 ENTRY_WINDOW_S = trend_rider.ENTRY_WINDOW_S
 COLS = ["Open", "High", "Low", "Close"]
-EXIT_STATUS = "CLOSED — out at 15:15 (no target, as tested)"
-_LAST_READY = {}
+EXIT_STATUS = "CLOSED — out at 15:15 (15m ORB, no target)"
+VERSION = "orb_15m"
 
 
 def _p(key):
@@ -52,7 +35,7 @@ def _at(hm):
 
 
 def _first_start():
-    """The first candle a breakout may close on: the one starting where the range ends (10:15 for a 60-minute range)."""
+    """The first candle a breakout may close on: the one starting where the range ends (09:30 IST)."""
     m = 9 * 60 + 15 + 15 * -(-_p("range_min") // 15)
     return dt.time(m // 60, m % 60)
 
@@ -68,65 +51,80 @@ def _ist(df):
     return out
 
 
-def first_hour(day):
-    """(high, low) of a day's first range_min minutes, from its 15-minute candles - or None when the day does not open
-    at 09:15 with every one of them (a special session, a gap in the data)."""
-    n = _p("range_min") // 15
-    if len(day) < n or day.index[0].time() != OPEN:
+def valid_bars(frame):
+    if not set(COLS).issubset(frame.columns) or not frame.columns.is_unique:
+        return False
+    try:
+        o, h, l, c = frame[COLS].to_numpy(dtype=float).T
+    except (ValueError, TypeError):
+        return False
+    return bool(np.isfinite([o, h, l, c]).all() and (l > 0).all()
+                and (l <= np.minimum(o, c)).all() and (h >= np.maximum(o, c)).all())
+
+
+def opening_range(day):
+    """One exact, closed 09:15 IST bar. Callers supply start-stamped 15m data."""
+    if day.empty or _p("range_min") != 15:
         return None
-    end = (dt.datetime.combine(dt.date(2000, 1, 1), OPEN) + dt.timedelta(minutes=_p("range_min") - 15)).time()
-    if day.index[n - 1].time() != end:
+    start = day.index[0].normalize() + pd.Timedelta(hours=9, minutes=15)
+    if day.index[0] != start or (day.index < start + BAR).sum() != 1 or not valid_bars(day.iloc[:1]):
         return None
-    return float(day["High"].iloc[:n].max()), float(day["Low"].iloc[:n].min())
+    return float(day["High"].iloc[0]), float(day["Low"].iloc[0])
 
 
 def day_ranges(df):
-    """{date: (the day's high - low, its first hour (high, low) or None)} over a frame of 15-minute candles."""
+    """Keep every observed IST date. None marks an unusable session, never a holiday."""
     df = _ist(df)
     out = {}
-    if df is None or not len(df):
+    if df is None or not len(df) or df.index.hasnans:
         return out
     for d, g in df.groupby(df.index.date):
-        out[d] = (float(g["High"].max() - g["Low"].min()), first_hour(g))
+        out[d] = None
+        if d.weekday() >= 5 or len(g) != 25 or not contiguous(g) or not valid_bars(g):
+            continue
+        opening = opening_range(g)
+        daily = float(g["High"].astype(float).max() - g["Low"].astype(float).min())
+        if opening is not None and daily > 0:
+            out[d] = (daily, opening)
     return out
 
 
 def ratio_history(stats):
-    """[(day, its first-hour range / the average daily range of the adr_days days before it)] in date order, for the
-    days with a full first hour - the share the wide-day check compares against."""
+    """Keep missing ratios in place, including those with an incomplete prior ADR window."""
     days = sorted(stats)
-    rng = [stats[d][0] for d in days]
     a = _p("adr_days")
     out = []
-    for i, d in enumerate(days):
-        fh = stats[d][1]
-        if i < a or fh is None:
-            continue
-        adr = sum(rng[i - a:i]) / a
-        if adr > 0:
-            out.append((d, (fh[0] - fh[1]) / adr))
+    for i in range(a, len(days)):
+        day = days[i]
+        window = [stats[d] for d in days[i-a:i+1]]
+        ratio = None
+        if all(v and v[1] is not None and np.isfinite(v[0]) and v[0] > 0 for v in window):
+            hi, lo = window[-1][1]
+            adr = sum(v[0] for v in window[:-1]) / a
+            if np.isfinite(hi - lo) and hi >= lo:
+                ratio = (hi - lo) / adr
+        out.append((day, ratio))
     return out
 
 
 def width(stats, day, fh):
-    """Whether `day`'s first-hour range fh = (high, low) is a WIDE one: {wide (True / False / None when there is not
-    enough history), ratio, median, adr}. Only days before `day` are read."""
-    past = {d: v for d, v in (stats or {}).items() if d < day}
-    days = sorted(past)
+    """60 consecutive observed sessions, plus the preceding 20 for the oldest ADR."""
     a, w = _p("adr_days"), _p("width_days")
-    if len(days) < a:
-        return {"wide": None, "ratio": None, "median": None, "adr": None}
-    adr = sum(past[d][0] for d in days[-a:]) / a
-    hist = [r for _, r in ratio_history(past)][-w:]
-    if adr <= 0 or len(hist) < w:
-        return {"wide": None, "ratio": None, "median": None, "adr": adr}
+    days = sorted(d for d in (stats or {}) if d < day)[-(a+w):]
+    unavailable = dict(wide=None, ratio=None, median=None, adr=None)
+    if len(days) < a+w or any(d.weekday() >= 5 for d in days):
+        return unavailable
+    hist = [r for _, r in ratio_history({d: stats[d] for d in days})]
+    if any(r is None for r in hist):
+        return unavailable
+    adr = sum(stats[d][0] for d in days[-a:]) / a
     med = float(np.median(hist))
     ratio = (fh[0] - fh[1]) / adr
     return {"wide": bool(ratio >= med), "ratio": ratio, "median": med, "adr": adr}
 
 
 def breakout(day, rh, rl, upto=None):
-    """The day's breakout among its candles from the 10:15 one, closing no later than last_close (and no later than
+    """The day's breakout among its candles from the 09:30 one, closing no later than last_close (and no later than
     `upto`, a candle start, when given): (candle start, side +1 / -1, stop, close) or None. Each side's FIRST close
     beyond the range only - a side whose stop (the candle's other end) is not on the right side of its close is out
     for the day; the earlier of the two is the trade."""
@@ -155,9 +153,9 @@ def signals(df):
     stats = day_ranges(df)
     out = []
     for d, g in df.groupby(df.index.date):
-        fh = stats[d][1]
-        if fh is None:
+        if stats.get(d) is None:
             continue
+        fh = stats[d][1]
         wd = width(stats, d, fh)
         if not wd["wide"]:
             continue
@@ -167,65 +165,67 @@ def signals(df):
     return out
 
 
-def evaluate(index_key, df, now=None, stats=None):
-    """The reading on the last CLOSED candle of `df` (the last row is the forming candle): {ready, side (+1/-1/0),
-    stop, close, bar_close, fresh, values, why}. `stats` is day_ranges() of a longer history (the desk fetches it once
-    a day) - only its days before today are read."""
+def contiguous(day):
+    return day.index.equals(pd.date_range(day.index[0], periods=len(day), freq=BAR))
+
+
+def evaluate(index_key, df, now=None, stats=None, fetched=None):
+    """Require a current forming marker. Never use its prices in the reading."""
     now = pd.Timestamp.now(tz="Asia/Kolkata") if now is None else pd.Timestamp(now)
-    if now.tzinfo is None:
-        now = now.tz_localize("Asia/Kolkata")
-    df = _ist(df)
-    if df is None or len(df) < 5:
-        return {"ready": False, "why": "no candles yet"}
-    if df.index[-1] + BAR <= now:
-        prev = _LAST_READY.get(index_key)
-        why = "waiting for the new 15-minute candle's first prices"
-        return dict(prev, ready=False, why=why, side=0, fresh=False) if prev else {"ready": False, "why": why}
-    closed = df.iloc[:-1][COLS]
-    last = closed.index[-1]
-    bar_close = last + BAR
+    now = now.tz_localize("Asia/Kolkata") if now.tzinfo is None else now.tz_convert("Asia/Kolkata")
+
+    def unavailable(why):
+        return dict(ready=False, side=0, fresh=False, values={}, why=why)
+
+    if now.weekday() >= 5:
+        return unavailable("Special weekend session - no ORB trade.")
+    if now.time() < _first_start():
+        return unavailable("Building the opening range until 09:30 IST.")
+    try:
+        df = _ist(df)
+    except (TypeError, ValueError, OverflowError):
+        return unavailable("Invalid 15m timestamps.")
+    bar_close = now.floor("15min")
+    if (df is None or df.empty or df.index.hasnans or (df.index > now).any()
+            or (fetched is not None and not bar_close <= fetched <= now)):
+        return unavailable("Opening range unavailable or waiting for refreshed 15m candles.")
+    session = df[df.index.date == now.date()]
+    if session.empty or session.index[-1] != bar_close or not contiguous(session):
+        return unavailable("Missing, duplicate or misaligned 15m candles today.")
+    today = session.iloc[:-1]
+    fh = opening_range(today)
+    if fh is None or not valid_bars(today):
+        return unavailable("No valid 09:15 opening bar or incomplete 15m candles.")
+    last = today.index[-1]
     day = last.date()
-    today = closed[closed.index.date == day]
-    close = float(closed["Close"].iloc[-1])
-    vals = {"close": close, "range_high": None, "range_low": None, "wide": None, "ratio": None, "median": None,
-            "first": None}
+    close = float(today["Close"].iloc[-1])
+    vals = {"close": close, "first": None}
     side, stop, why = 0, None, None
-    fh = first_hour(today) if len(today) >= _p("range_min") // 15 else None
-    if day != now.date():
-        why = "Waiting for today's opening range (09:15-10:15)."
-    elif fh is None:
-        if len(today) and today.index[0].time() == OPEN:
-            why = (f"Building the opening range until 10:15 - high {today['High'].max():,.2f}, "
-                   f"low {today['Low'].min():,.2f} so far.")
-        else:
-            why = "No full first hour from 09:15 today - no ORB trade."
+    vals["range_high"], vals["range_low"] = fh
+    wd = width(stats, day, fh)
+    vals.update(wide=wd["wide"], ratio=None if wd["ratio"] is None else round(wd["ratio"], 3),
+                median=None if wd["median"] is None else round(wd["median"], 3))
+    if wd["wide"] is None:
+        why = "Not enough history or irregular data. Need 80 complete regular sessions for the wide-day check."
+    elif not wd["wide"]:
+        why = (f"A narrow opening range today ({fh[0] - fh[1]:,.0f} points, {wd['ratio']:.2f} of the usual day "
+               f"against a median of {wd['median']:.2f}) - the ORB trades only wide days. No trade today.")
     else:
-        vals["range_high"], vals["range_low"] = fh
-        wd = width(stats, day, fh)
-        vals.update(wide=wd["wide"], ratio=None if wd["ratio"] is None else round(wd["ratio"], 3),
-                    median=None if wd["median"] is None else round(wd["median"], 3))
-        if wd["wide"] is None:
-            why = "Not enough history yet for the wide-day check (it needs about 80 trading days) - no trade."
-        elif not wd["wide"]:
-            why = (f"A narrow opening range today ({fh[0] - fh[1]:,.0f} points, {wd['ratio']:.2f} of the usual day "
-                   f"against a median of {wd['median']:.2f}) - the ORB trades only wide days. No trade today.")
+        b = breakout(today, fh[0], fh[1], upto=last)
+        if b:
+            vals["first"] = {"at": (b[0] + BAR).strftime("%H:%M"), "side": b[1]}
+        if b and b[0] == last:
+            side, stop = b[1], b[2]
+        elif b:
+            why = (f"Today's breakout was the {(b[0] + BAR).strftime('%H:%M')} close "
+                   f"({'above the range - a call' if b[1] > 0 else 'below the range - a put'}); one a day.")
+        elif bar_close.time() >= _at(_p("last_close")):
+            why = f"No close beyond {fh[1]:,.2f}-{fh[0]:,.2f} by 15:00 - no ORB trade today."
         else:
-            b = breakout(today, fh[0], fh[1], upto=last)
-            if b:
-                vals["first"] = {"at": (b[0] + BAR).strftime("%H:%M"), "side": b[1]}
-            if b and b[0] == last:
-                side, stop = b[1], b[2]
-            elif b:
-                why = (f"Today's breakout was the {(b[0] + BAR).strftime('%H:%M')} close "
-                       f"({'above the range - a call' if b[1] > 0 else 'below the range - a put'}); one a day.")
-            elif bar_close.time() >= _at(_p("last_close")):
-                why = f"No close beyond {fh[1]:,.2f}-{fh[0]:,.2f} by 15:00 - no ORB trade today."
-            else:
-                why = (f"A wide range today ({fh[1]:,.2f}-{fh[0]:,.2f}). Waiting for a 15-minute close above "
-                       f"{fh[0]:,.2f} (a call) or below {fh[1]:,.2f} (a put), until 15:00.")
+            why = (f"A wide range today ({fh[1]:,.2f}-{fh[0]:,.2f}). Waiting for a 15-minute close above "
+                   f"{fh[0]:,.2f} (a call) or below {fh[1]:,.2f} (a put), until 15:00.")
     out = {"ready": True, "side": side, "stop": stop, "close": close, "bar_close": bar_close.isoformat(),
            "values": vals, "why": why, "fresh": (now - bar_close).total_seconds() <= ENTRY_WINDOW_S}
-    _LAST_READY[index_key] = out
     return out
 
 
@@ -236,11 +236,11 @@ def apply(rec, ev, index_key, avoid_strikes=None):
     rec = dict(rec)
     v = (ev or {}).get("values") or {}
     r = _p("safety_r")
-    info = {"label": "Nifty ORB", "system": "orb", "ready": bool((ev or {}).get("ready")),
+    info = {"label": "Nifty ORB 15m", "system": "orb", "ready": bool((ev or {}).get("ready")),
             "why": (ev or {}).get("why"), "side": 0, "bar_close": (ev or {}).get("bar_close"),
             "fresh": bool((ev or {}).get("fresh")), "values": v, "votes": [], "filters": [], "no_cooldown": True,
-            "target_r": r, "swing": None, "stop_atr": None, "tag": "ORB · paper",
-            "note": ("Opening range breakout, on paper: the first 15-minute close beyond the 09:15-10:15 range on a "
+            "target_r": r, "swing": None, "stop_atr": None, "tag": "ORB 15m · paper",
+            "note": ("Opening range breakout, on paper: the first 15-minute close beyond the 09:15-09:30 range on a "
                      "wide day, until 15:00; stop at that candle's other end, no target - out at 15:15; one a day.")}
     return trend_rider.place(rec, info, ev, {"target_r": r}, avoid_strikes, "the opening range breakout",
                              lambda side, spot, stop: _why_not(ev, side, spot, stop))
@@ -256,18 +256,163 @@ def _why_not(ev, side, spot, stop):
     return [(ev or {}).get("why") or "No breakout yet."]
 
 
-def past_exit(now):
-    return (now.hour, now.minute) >= tuple(_p("exit"))
+# Receipt and last-trade clocks must both advance. This bounds gaps in
+# observed data; the upstream feed does not supply an exchange sequence.
+MAX_GAP = 5.0
+
+
+class _Observation:
+    def __init__(self, feed, trade, now):
+        self.stream = feed.streamer
+        self.token = self._contract(feed, trade)
+        self.watch, initial = self.stream.orb_begin(self.token)
+        self.day = now.date()
+        self.deadline = dt.datetime.combine(self.day, _at(_p("exit")), now.tzinfo).timestamp()
+        self.receipt = self.traded = None
+        self.outcome = None
+        self._sample(initial, now.timestamp())
+        if self.price != trade["entry_ltp"] or self.price <= trade["premium_sl"]:
+            raise ValueError("Entry premium mismatch")
+
+    def _contract(self, feed, trade):
+        chain = feed.chain_toks[trade["index"]]
+        token = chain["map"][(trade["strike"], trade["option_type"])]
+        if (not trade["use_premium"] or not trade.get("expiry") or
+                str(chain["expiry"]) != str(trade["expiry"]) or
+                dt.date.fromisoformat(str(trade["expiry"])) < trade["entry_ts"].date() or
+                feed.streamer is not self.stream or chain["on"] is not self.stream or
+                not token or token not in chain["streamed"]):
+            raise ValueError("Unverified contract")
+        return token
+
+    def _sample(self, obs, now):
+        token, receipt, last_trade, price = obs
+        # Require a timestamped trade. Never substitute socket time for it.
+        traded = last_trade.timestamp()
+        if (token != self.token or not np.isfinite(price) or price <= 0 or
+                not 0 <= now - receipt <= MAX_GAP or not 0 <= now - traded <= MAX_GAP or
+                traded > receipt or (self.receipt is not None and
+                (not 0 <= receipt - self.receipt <= MAX_GAP or not 0 <= traded - self.traded <= MAX_GAP))):
+            raise ValueError("Unverified trade or gap")
+        self.receipt, self.traded, self.price = receipt, traded, float(price)
+
+    def poll(self, feed, trade, now):
+        if now.date() != self.day or self._contract(feed, trade) != self.token:
+            raise ValueError("Session or contract changed")
+        clock = now.timestamp()
+        for obs in self.stream.orb_drain(self.watch):
+            if self.outcome:
+                break
+            self._sample(obs, clock)
+            if self.traded >= self.deadline:
+                self.outcome = EXIT_STATUS
+            elif self.price <= trade["premium_sl"]:
+                if self.traded < trade["entry_ts"].timestamp():
+                    raise ValueError("Stop observation predates entry")
+                self.outcome = "CLOSED — stop-loss hit"
+        if not 0 <= clock - self.traded <= MAX_GAP or clock - self.deadline > MAX_GAP:
+            raise ValueError("Trade observations expired")
+
+
+class _PaperBook(tickets.TicketBook):
+    def __init__(self, owner, market, journal, feed):
+        self.feed = feed
+        self.watch = None
+        self.loss = None
+        self.journal = journal
+        super().__init__(owner, market, path=journal.path)
+
+    def _commit_open(self, book, trade, rec, stamp):
+        try:
+            watch = _Observation(self.feed, trade, stamp)
+        except Exception as exc:
+            raise UnverifiedWrite("15m entry held. No verified fresh trade for this exact contract.") from exc
+        try:
+            self.journal.persist(trade, rec, stamp)
+        except JournalBusy:
+            # The shared entry gate marks the bar before calling _commit_open.
+            # Let a later feed pass re-evaluate freshness and both journals.
+            book.last_rule_bar = None
+            raise
+        self.watch = watch
+        self.loss = None
+        self._remember_open(book, trade, stamp)
+
+    def _price_for(self, trade, rec):
+        return None  # Never use a recommendation or REST chain as a mark or fill.
+
+    def _track(self, book, rec):
+        return []  # Only observed contract trades can trigger an exit.
+
+    def abandon(self, book):
+        self.loss = "Observation gap or unverified contract. No exit or P&L recorded."
+        book.trade = book.live = self.watch = None
+
+    def close_all_at_bell(self):
+        with self.lock:
+            for book in self.books.values():
+                if book.trade and book.trade["status"] == "OPEN":
+                    self.abandon(book)
+        return []
+
+    def observe(self, name, publish=True):
+        with self.lock:
+            book = self.books[name]
+            trade = book.trade
+            if not trade or trade["status"] != "OPEN":
+                return []
+            try:
+                self.watch.poll(self.feed, trade, tickets.now_ist())
+            except Exception:
+                self.abandon(book)
+                return []
+            book.live = self.watch.price
+            if not publish or not self.watch.outcome:
+                return []
+            trade["status"] = self.watch.outcome
+            if trade["status"] != EXIT_STATUS:
+                trade["sl_hit"] = True
+                trade["sl_hit_time"] = tickets.now_ist().strftime("%H:%M:%S")
+            return [self._close(book, trade, self.watch.price, book.last_rec)]
+
+    def _record_close(self, trade, rec, price, realized):
+        self.journal.persist(trade, rec, tickets.now_ist(), close=(price, realized))
+
+    def _close(self, book, trade, price, rec):
+        if not self.watch or not self.watch.outcome or trade["status"] != self.watch.outcome or price != self.watch.price:
+            self.abandon(book)
+            return {"kind": "unresolved", "index": book.name, "why": self.loss}
+        net = self.session_net
+        try:
+            return super()._close(book, trade, price, rec)
+        except UnverifiedWrite:
+            self.session_net = net
+            book.trade = None
+            return {"kind": "unresolved", "index": book.name, "why": self.journal.failure}
+
+    def _reconcile(self):
+        # The generic startup policy writes an unpriced CLOSE for every orphan.
+        # Leave the evidence intact. Journal.inspect guards every new entry.
+        pass
+
+    def _restore_memory(self):
+        # ORB never re-arms. Its daily guard comes from the two strictly
+        # validated journals, not the generic best-effort cooldown reader.
+        pass
 
 
 class PaperDesk:
-    """The ORB's paper tickets for one account: a TicketBook of its own (orb_trades.csv beside the account's
+    """The ORB's paper tickets for one account: a TicketBook of its own (orb_15m_trades.csv beside the account's
     trades.csv), one lot, no re-arm, and NO listener - nothing in it can reach the live orders."""
 
     def __init__(self, feed):
         self.feed = feed
         base = os.path.dirname(trade_log.user_log_path(feed.email, feed.market))
-        self.book = tickets.TicketBook(feed.email, feed.market, path=os.path.join(base, "orb_trades.csv"))
+        self.legacy_path = os.path.join(base, "orb_trades.csv")
+        self.legacy = Journal(self.legacy_path, "Legacy 60m")
+        self.current = PaperJournal(os.path.join(base, "orb_15m_trades.csv"), "15m ORB", self.legacy)
+        self.book = _PaperBook(feed.email, feed.market, self.current, feed)
+        self._journals(tickets.now_ist())
         self.book.auto_rearm = False
         self.book.listeners = []
         self.lock = threading.RLock()
@@ -275,7 +420,14 @@ class PaperDesk:
         self.hist = {}                       # index -> (the day it was fetched for, day_ranges before that day)
         self.hist_error = None
         self._fetching, self._fetch_at = set(), {}
-        self._tok, self._tok_tried = {}, {}
+
+    def _journals(self, now):
+        with self.book.lock:
+            legacy, _ = self.legacy.inspect(now)
+            current, rows = self.current.inspect(now, self._open_trade("NIFTY"))
+            if self.book.loss and current["state"] == "unresolved":
+                current["status"] += " " + self.book.loss
+            return legacy, current, rows
 
     def indices(self):
         return tuple(k for k in _p("indices") if k in config.instruments_in(self.feed.market))
@@ -285,23 +437,30 @@ class PaperDesk:
         with none open take the day's breakout in the first two minutes after its close."""
         if name not in self.indices():
             return []
+        evs = self.book.observe(name)
         now = tickets.now_ist()
-        evs = self._time_exit(name, now)
-        ev = evaluate(name, (rec or {}).get("candles"), now=now, stats=self._stats(name, now))
+        df, fetched = self.feed.orb_frame(name)
+        ev = evaluate(name, df if fetched else None, now=now, stats=self._stats(name, now), fetched=fetched)
+        # Across restarts and a mid-session change of version, never enter twice.
+        legacy, current, _ = self._journals(now)
+        if legacy["blocked"] or current["blocked"]:
+            ev.update(side=0, fresh=False, why=legacy["status"] or current["status"] or ev.get("why"))
         orb = apply(rec or {}, ev, name)
         v = ev.get("values") or {}
         with self.lock:
-            self.readings[name] = {"on": True, "ready": bool(ev.get("ready")), "side": ev.get("side", 0),
+            self.readings[name] = {"session": now.date().isoformat(), "asof": fetched.timestamp() if fetched else None,
+                                   "source": "paper_rest_15m", "on": True, "ready": bool(ev.get("ready")), "side": ev.get("side", 0),
                                    "why": ev.get("why"), "bar_close": ev.get("bar_close"), "first": v.get("first"),
                                    "range_high": v.get("range_high"), "range_low": v.get("range_low"),
                                    "wide": v.get("wide"), "ratio": v.get("ratio"), "median": v.get("median")}
-        return evs + self.book.update(name, orb)
-
-    def _time_exit(self, name, now):
-        if not past_exit(now) or self._open_trade(name) is None:
-            return []
-        ev = self.book.close_ticket(name, EXIT_STATUS)
-        return [ev] if ev else []
+        if legacy["blocked"] or current["blocked"]:
+            return evs
+        try:
+            return evs + self.book.update(name, orb)
+        except UnverifiedWrite as exc:
+            with self.lock:
+                self.readings[name].update(side=0, ready=False, why=str(exc))
+            return evs
 
     def _stats(self, name, now):
         """The day ranges before today, from a longer history than the chart's (the wide-day check needs about 80
@@ -319,13 +478,12 @@ class PaperDesk:
 
     def _fetch(self, name, today):
         try:
-            from main import drop_preopen
             prov, state, detail = self.feed._provider()        # the feed's own provider for this account
             if prov is None:
                 self.hist_error = detail or state or "no data provider"
                 return
             df = prov.get_ohlc(name, interval="15m", lookback_days=_p("history_days"))
-            df = drop_preopen(df, index_key=name)
+            # Keep extra bars visible to the session validator, including pre-open rows.
             stats = {d: v for d, v in day_ranges(df).items() if d < today}
             with self.lock:
                 self.hist[name] = (today, stats)
@@ -343,58 +501,16 @@ class PaperDesk:
             return t if t is not None and t["status"] == "OPEN" else None
 
     def price_tick(self):
-        """The paper ticket's own contract, off the stream, on every tick - and out at 15:15."""
-        now = tickets.now_ist()
         for name in self.indices():
-            trade = self._open_trade(name)
-            if trade is None:
-                continue
-            if past_exit(now):
-                self.book.close_ticket(name, EXIT_STATUS)
-                continue
-            px = self._stream_price(trade)
-            if px is not None:
-                self.book.live_price(name, px)
-                self.book.tick_price(name, px)
-
-    def _stream_price(self, trade):
-        tid = trade.get("trade_id")
-        handle = self._tok.get(tid)
-        if handle is None:
-            if time.time() - self._tok_tried.get(tid, 0) < 30:
-                return None
-            self._tok_tried[tid] = time.time()
-            handle = self._subscribe(trade)
-            if handle is None:
-                return None
-            self._tok[tid] = handle
-        st = self.feed.streamer
-        return st.price(handle) if st is not None and hasattr(st, "price") else None
-
-    def _subscribe(self, trade):
-        try:
-            st = self.feed.streamer
-            if st is None or not hasattr(st, "subscribe"):
-                return None
-            prov = self.feed._provider()[0]
-            if prov is None or not hasattr(prov, "option_token"):
-                return None
-            tok = prov.option_token(trade["index"], trade["strike"], trade["option_type"],
-                                    str(trade.get("expiry") or "")[:10] or None)
-            if not tok:
-                return None
-            st.subscribe([tok])
-            return tok
-        except Exception:
-            return None
+            self.book.observe(name)
 
     def public(self):
         """For the Dashboard: each index's reading today, its open paper ticket, today's and the whole record."""
-        try:
-            rows = [r for r in trade_log._read_rows(self.book.path) if r.get("event") == "CLOSE"]
-        except Exception:
-            rows = []
-        today = tickets.now_ist().strftime("%Y-%m-%d")
+        for name in self.indices():
+            self.book.observe(name, publish=False)
+        now = tickets.now_ist()
+        legacy, current, rows = self._journals(now)
+        today = now.date().isoformat()
         done = [r for r in rows if r.get("pnl") not in (None, "")]
 
         def summary(sel):
@@ -405,9 +521,14 @@ class PaperDesk:
         by = {}
         for name in self.indices():
             pub = self.book.public(name)
-            by[name] = dict(readings.get(name) or {"on": True, "why": "no reading yet"}, ticket=pub.get("ticket"))
-        return {"by_index": by, "order": list(self.indices()), "record": summary(done),
-                "today": summary([r for r in done if r.get("date") == today]),
+            reading = readings.get(name) or {}
+            if reading.get("session") != today:
+                reading = {"on": True, "why": "No reading for today yet."}
+            by[name] = dict(reading, ticket=pub.get("ticket") if current["state"] == "valid" else None)
+        readable = current["state"] in ("absent", "valid", "unresolved")
+        return {"legacy_60m": legacy, "journal_15m": current, "version": VERSION, "by_index": by,
+                "order": list(self.indices()), "record": summary(done) if readable else None,
+                "today": summary([r for r in done if r.get("date") == today]) if readable else None,
                 "history_error": self.hist_error,
                 "last": [{k: r.get(k) for k in ("date", "time_ist", "index", "strike", "option_type", "entry", "exit",
                                                 "pnl", "status")} for r in done[-5:]][::-1]}
