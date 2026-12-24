@@ -1588,9 +1588,10 @@ class KiteStreamer:
                 except Exception:
                     pass
                 return
-            self.connected = True
             self.last_error = None
             with self._lock:
+                self._stock_connected_at = time.time()
+                self.connected = True
                 toks = list(self._subscribed)
                 full_toks = [t for t in toks if t in self._full_tokens]
                 quote_toks = [t for t in toks
@@ -1748,6 +1749,13 @@ class KiteStreamer:
             return None
         with self._lock:
             return self._prices.get(int(token))
+
+    def stock_tick(self, token):
+        """Only ticks received on the current connection."""
+        with self._lock:
+            at = self._price_at.get(token)
+            if self.connected and at and at > getattr(self, "_stock_connected_at", float("inf")):
+                return token, self._prices.get(token), at
 
     def chart_snapshot(self, token):
         """Read one index tick and its candle atomically. at is socket receipt time."""

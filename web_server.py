@@ -585,6 +585,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self._api_news(user)
             if path == "/api/screen":
                 return self._api_screen(user, qs)
+            if path == "/api/stock-views":
+                if self._current_market() != "nse_index":
+                    return self._send("{}", "application/json", 404)
+                import stock_views
+                import screener
+                feed = feeds.for_user(user, "nse_index", start=False)
+                data = stock_views.snapshot(feed, sorted(screener.members()),
+                                            dt.datetime.now(stock_views.IST))
+                return self._send(json.dumps(data, allow_nan=False), "application/json")
             if path == "/api/spikes":
                 return self._api_spikes(user, qs)
             if path == "/api/analytics":
@@ -2011,15 +2020,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 scope="the instrument itself", kind="crypto", live=True)),
                 "application/json")
         try:
-            hist = feed.constituent_history("5minute", days=5)
+            hist = feed.constituent_history("5minute", days=5, background=True)
         except Exception as exc:
             return self._send(json.dumps({"rows": [], "covered": 0,
                                           "error": str(exc)[:200]}),
                               "application/json")
+        import stock_views
+        status = stock_views.momentum_status(feed, hist, dt.datetime.now(stock_views.IST))
         if not hist:
             return self._send(json.dumps({"rows": [], "covered": 0,
-                                          "note": "Intraday candles are not "
-                                                  "loaded yet."}),
+                                          "pending": True, "status": status,
+                                          "note": "Five-minute history unavailable."}),
                               "application/json")
         rows, session = [], ""
         for sym, df in hist.items():
@@ -2037,20 +2048,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 continue
             last = float(c.iloc[-1])
             rows.append({
+                "bar_start": str(d["ts"].iloc[-1])[:16],
                 "sym": sym, "close": round(last, 2),
                 "m5": round((last / float(c.iloc[-2]) - 1) * 100, 2),
                 "m10": round((last / float(c.iloc[-3]) - 1) * 100, 2),
                 "v5": round(float(v.iloc[-1]) / av, 2),
                 "v10": round(float(v.iloc[-2:].sum()) / (2 * av), 2)})
-        # There is no _market_open_now() on this class - the snapshot is where
-        # that fact lives. A hasattr() guard round a method that does not exist
-        # would have reported None for ever while looking like a live field.
-        try:
-            live = bool((feed.snapshot() or {}).get("market_open"))
-        except Exception:
-            live = False
         return self._send(json.dumps({
-            "rows": rows, "covered": len(rows), "session": session, "live": live,
+            "rows": rows, "covered": len(rows), "session": session, "live": False,
+            "status": status, "pending": feed.stock_refresh.running,
             "scope": "index constituents (Nifty, Bank Nifty, Sensex)",
             "note": "Volume is against each symbol's own average five-minute "
                     "volume this session."}), "application/json")
@@ -5535,6 +5541,10 @@ button.mgroup:hover{color:var(--ink-2)}
   :root[data-look="kite"] .menu .tab:hover,:root[data-look="kite"] button.mgroup.mtoggle:hover{background:var(--raised);color:var(--ink)}
   :root[data-look="kite"] .menu .tab.on,:root[data-look="kite"] .mgrp:has(.tab.on) > .mtoggle{background:var(--raised);color:var(--ink);
     border-bottom-color:transparent;box-shadow:0 0 0 1px var(--bd) inset !important}
+@@INDIA@@
+  .mgrp[data-grp="market"] .mgrp-items{max-height:calc(100vh - 72px);overflow-y:auto}
+@@OTHER@@
+@@END@@
   :root[data-look="kite"] .mgrp-items{top:50px;border-radius:14px;padding:6px;box-shadow:0 18px 40px -14px rgba(0,0,0,.45) !important}
   :root[data-look="kite"] .mgrp-items .tab{height:auto;border-left:0;border-radius:9px;padding:9px 12px}
   :root[data-look="kite"] .mgrp-items .tab.on{border-left-color:transparent;box-shadow:none !important}
@@ -5683,6 +5693,17 @@ button.mgroup:hover{color:var(--ink-2)}
 /* the brand mark in the menu bar picks up the gradient too */
 :root[data-look="kite"][data-skin="terminal"] :is(.sbrand b,.sbrand strong){
   background:linear-gradient(92deg,var(--up) 5%,var(--teal) 55%,var(--sky));-webkit-background-clip:text;background-clip:text;color:transparent}
+@@INDIA@@
+[id^="stocks-"]{line-height:1.5;font-size:14px;overflow-wrap:anywhere}
+[id^="stocks-"] p{margin:8px 0}
+[id^="stocks-"] summary{font-weight:650;padding:4px}
+[id^="stocks-"] select{padding:6px 12px;color:var(--ink);background:var(--surface);border:1px solid var(--bd);border-radius:6px}
+.pane [id^="stocks-"] .scrwrap{margin-top:16px;overflow:auto}
+.pane [id^="stocks-"] th{cursor:default}
+.pane [id^="stocks-"] .stale-stock{display:block;font-size:11px;color:var(--ink-2)}
+.stock-older{padding:8px 12px;background:var(--raised);border-left:3px solid var(--ink-2)}
+@@OTHER@@
+@@END@@
 </style>
 <script>
 // There is one look, Zerodha's, in three schemes: white (the default), dark, and terminal (27 Oct 2026) - the dark
@@ -5781,6 +5802,12 @@ button.mgroup:hover{color:var(--ink-2)}
     <button class="tab" data-tab="gates" role="tab" type="button"><i><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><path d="M7 12h3M14 12h3"/></svg></i>Gate tracks</button>
     <button class="tab" data-tab="market" role="tab" type="button"><i><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg></i>Market</button>
     <button class="tab" data-tab="pulse" role="tab" type="button"><i><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg></i>Market pulse</button>
+@@INDIA@@
+    <button class="tab" data-tab="breakouts" role="tab" type="button"><i aria-hidden="true">↗</i>Breakout Circle</button>
+    <button class="tab" data-tab="trendflip" role="tab" type="button"><i aria-hidden="true">⇅</i>Trend Flip</button>
+    <button class="tab" data-tab="pricezones" role="tab" type="button"><i aria-hidden="true">▤</i>Order block-style zones</button>
+@@OTHER@@
+@@END@@
     <button class="tab" data-tab="screener" role="tab" type="button"><i><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></i>Screener</button>
     <button class="tab" data-tab="sector" role="tab" type="button"><i><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v9h9"/><path d="M20.5 15A9 9 0 1112 3"/></svg></i>Sector scope</button>
     <button class="tab" data-tab="spikes" role="tab" type="button"><i><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3L5 13h6l-1 8 8-10h-6z"/></svg></i>Momentum spikes</button>
@@ -6327,6 +6354,24 @@ button.mgroup:hover{color:var(--ink-2)}
 
  <!-- Short-window momentum. TradeFinder calls this "Insider Strategy"; it is
       not insider anything, and it is not called that here. -->
+@@INDIA@@
+ <section class="pane" data-pane="breakouts">
+   <div class="card"><h2 class="eyebrow">Breakout Circle · Index members</h2>
+    <div id="stocks-breakouts">Reading cached bars…</div>
+   </div>
+ </section>
+ <section class="pane" data-pane="trendflip">
+   <div class="card"><h2 class="eyebrow">Trend Flip · Index members</h2>
+    <div id="stocks-trendflip">Reading cached bars…</div>
+   </div>
+ </section>
+ <section class="pane" data-pane="pricezones">
+   <div class="card"><h2 class="eyebrow">Order block-style zones · Index members</h2>
+    <div id="stocks-pricezones">Reading cached bars…</div>
+   </div>
+ </section>
+@@OTHER@@
+@@END@@
  <section class="pane" data-pane="spikes">
   <div class="card" data-panel="spk5" id="spk5card">
    <p class="eyebrow" role="heading" aria-level="2">Momentum spikes &middot; <span id="spkhead">last five minutes</span></p>
@@ -11522,6 +11567,10 @@ function chainDraw(d){
 // pane needs on first sight (a chart to size itself, a map to lay out) is
 // drawn when it becomes visible, because an element with no box cannot.
 const TABS = ["home", "positions", "tradeset", "signal", "chart", "chain", "watchlist", "marketbot", "market", "pulse", "sector",
+@@INDIA@@
+              "breakouts","trendflip","pricezones",
+@@OTHER@@
+@@END@@
               "spikes", "vol", "greeks", "levels", "internals", "strength",
               "season", "news", "record", "admin", "journal", "screener", "gann", "tradingview", "aidesk", "gates", "xray"];
 const TAB_LABEL = {home:"Home", positions:"Positions", tradeset:"Trade settings", signal:"Signal", chart:"Chart", chain:"Option chain", watchlist:"Watchlist", marketbot:"Ask TradePicker",
@@ -11530,6 +11579,146 @@ const TAB_LABEL = {home:"Home", positions:"Positions", tradeset:"Trade settings"
                    levels:"Levels", gann:"Gann levels", tradingview:"TradingView",
                    internals:"Internals", strength:"Relative strength",
                    season:"Seasonality", news:"News", record:"Record", admin:"Admin", journal:"Journal", screener:"Screener", aidesk:"AI trades"};
+@@INDIA@@
+Object.assign(TAB_LABEL,{breakouts:"Breakout Circle",trendflip:"Trend Flip",pricezones:"Order block-style zones"});
+// Stock views: no dependency on the selected trading instrument or order chart.
+const stockRules = {
+  breakouts:"Strict wick beyond the prior high or low. First bar volume and maximum points beyond the level over the whole session so far. Return = first later close inside the range. Same-bar sequence and order of simultaneous breaks unknown.",
+  trendflip:"Approximation · A close above the prior three highs sets Bull, below their lows sets Bear. The first direction seeds the session. Only reversals are events.",
+  pricezones:"Approximation · Bull when a down candle is followed by a close above its high, Bear for the reverse. Full origin range starts at confirmation one bar later. A close beyond the opposite edge ends it."
+};
+let stockBusy = false, stockTimer;
+const stockPick = {};
+function stockChart(r, mode){
+  if(!r.bars) return "";
+  const a=r.bars, levels=mode==="breakouts" && r.high!=null && r.low!=null;
+  const top=Math.max(...a.map(b=>b[2]),levels?r.high:-Infinity);
+  const bottom=Math.min(...a.map(b=>b[3]),levels?r.low:Infinity);
+  const volumes=a.filter(b=>b[5]!=null), peak=Math.max(1,...volumes.map(b=>b[5]));
+  const x=i=>16+i*610/Math.max(1,a.length-1), y=p=>18+190*(top-p)/(top-bottom||1);
+  const pos=t=>x(a.findIndex(b=>b[0]===t));
+  const color=s=>s==="Bull"?"var(--up)":"var(--down)";
+  let shapes="";
+  if(mode==="pricezones") for(const z of r.zones){
+    const left=pos(z.at), right=z.until?pos(z.until):638;
+    shapes+=`<rect x="${left}" y="${y(z.high)}" width="${right-left}" height="${Math.max(1,y(z.low)-y(z.high))}" fill="${color(z.side)}" fill-opacity=".13" stroke="${color(z.side)}" stroke-opacity=".6"/>`;
+  }
+  a.forEach(([at,o,h,l,c],i)=>{
+    const ink=color(c>=o?"Bull":"Bear");
+    shapes+=`<g stroke="${ink}"><title>${at} IST · O ${o} H ${h} L ${l} C ${c}</title><path d="M${x(i)} ${y(h)}V${y(l)}"/><path stroke-width="${Math.min(18,440/a.length)}" d="M${x(i)} ${y(o)}V${y(c)+.5}"/></g>`;
+  });
+  if(levels) for(const [name,value,ink,dy] of [["Prior H",r.high,"var(--up)",-5],["Prior L",r.low,"var(--down)",15]]){
+    shapes+=`<path stroke="${ink}" stroke-dasharray="6 3" d="M0 ${y(value)}H640"/><text x="24" y="${y(value)+dy}" fill="${ink}" font-size="14" stroke="var(--surface)" stroke-width="3" paint-order="stroke">${name} ${value}</text>`;
+  }
+  if(volumes.length){
+    a.forEach(([at,o,h,l,c,v],i)=>{
+      if(v==null) return;
+      const height=54*v/peak;
+      shapes+=`<rect class="stock-volume" x="${x(i)-Math.min(9,210/a.length)}" y="${302-height}" width="${Math.min(18,420/a.length)}" height="${height}" fill="${color(c>=o?"Bull":"Bear")}"><title>${at} · ${v}</title></rect>`;
+    });
+    shapes+='<text x="648" y="284" fill="currentColor" font-size="15">Volume</text>';
+  }
+  if(mode==="trendflip") for(const e of r.flips)
+    shapes+=`<circle cx="${pos(e.at)}" cy="${y(e.close)}" r="5" stroke="currentColor" fill="${color(e.side)}"><title>${e.side} · ${e.at}</title></circle>`;
+  return `<svg viewBox="0 0 730 ${volumes.length?308:246}" style="width:100%;min-width:480px;max-height:350px" role="img" aria-label="${esc(r.sym)} five-minute chart">${shapes}
+    <g fill="currentColor" font-size="15"><text x="648" y="23">${top}</text><text x="648" y="210">${bottom}</text>
+    <text x="5" y="238">${a[0][0]}</text><text x="600" y="238">${a.length>1?a[a.length-1][0]:""}</text></g></svg>`;
+}
+function stockCircles(ready,selected,total){
+  const rows=ready.filter(r=>!r.stale), older=ready.filter(r=>r.stale);
+  const groups=[["Above","var(--up)"],["Inside","var(--ink-2)"],["Below","var(--down)"]];
+  let html="<p>Current · Last completed close vs prior range · "+(total-ready.length)+" incomplete excluded. Wicks appear separately below.</p>";
+  for(const [i,[name,ink]] of groups.entries()){
+    const members=rows.filter(r=>{
+      const close=r.bars[r.bars.length-1][4];
+      return (close>r.high?0:close<r.low?2:1)===i;
+    });
+    html+=`<details ${i===1&&members.length>10?"":"open"}><summary style="cursor:pointer;color:${ink}">${name} · ${members.length}</summary><div style="display:flex;flex-wrap:wrap;gap:6px;padding:8px 0">`;
+    for(const r of members){
+      html+=`<button type="button" data-stock="${esc(r.sym).replace(/"/g,"&quot;")}" aria-pressed="${selected===r}" style="border-radius:50%;width:78px;height:78px;white-space:normal;overflow-wrap:anywhere;font-size:11px;padding:5px;background:var(--surface);color:${ink};border:${selected===r?3:1}px solid">${esc(r.sym)}<br>${r.bars[r.bars.length-1][4]}</button>`;
+    }
+    html+="</div></details>";
+  }
+  if(older.length){
+    html+='<div class="stock-older"><p>Last known · Stale closes, excluded from current counts · IST</p>';
+    for(const r of older){
+      const bar=r.bars[r.bars.length-1], state=bar[4]>r.high?"Above":bar[4]<r.low?"Below":"Inside";
+      html+=`<button class="lbtn" type="button" data-stock="${esc(r.sym).replace(/"/g,"&quot;")}">${esc(r.sym)} · ${bar[0]} · ${state} ${bar[4]}</button> `;
+    }
+    html+='</div>';
+  }
+  return html;
+}
+function stockPaint(mode,d){
+  const root=$("stocks-"+mode), rows=d.rows, chart=mode!=="breakouts";
+  if(!rows.length){ root.textContent=d.note||"History unavailable"; return; }
+  const folds=[...root.querySelectorAll("details")].map(x=>x.open);
+  const scroll=[...root.querySelectorAll(".scrwrap")].map(x=>[x.scrollLeft,x.scrollTop]);
+  const age=t=>t==null?"—":Math.floor(d.now-t)+"s";
+  const clock=t=>new Date((t+19800)*1000).toISOString().slice(11,19);
+  const status=r=>[r.end?clock(r.end)+" · "+age(r.end):"",r.end&&r.stale?"STALE":"",r.note||(!chart&&r.missing)||""].filter(Boolean).join(" ");
+  const quote=r=>r.quote?`${r.quote.price} · ${r.quote.live?"Live":"Stale"} · ${age(r.quote.at)}`:"Unavailable";
+
+  const events=r=>mode==="trendflip"?r.flips:r.zones;
+  const ready=rows.filter(r=>r.bars&&(chart||!r.missing));
+  const selected=rows.find(r=>r.sym===stockPick[mode])||ready.find(r=>!r.stale)||ready[0]||rows[0];
+  const counts=r=>(chart?events(r):r.breaks)?.length||0;
+  let body="", head=chart?(mode==="trendflip"?["Flip","Close bar","Price"]:["Zone","Origin","Confirmed","Range","Ended"]):
+    ["Prior H / L","Break","First bar","Volume","Max pts","Later return"];
+  for(const r of [...rows].sort((a,b)=>counts(b)-counts(a))){
+    const list=chart?events(r):r.breaks;
+    const lines=list?.length?[...list].reverse():[null];
+    for(const e of lines){
+      let cells;
+      if(!chart) cells=[r.high==null?"—":r.high+" / "+r.low,
+        e?e.side+(e.gap?(e.at==="09:20"?" · gap open":" · gap"):" · crossed")+(e.ambiguous?" · sequence unknown":""):list?"No break":"—",
+        e?.at,e?.volume,e?.excursion,e?.returned];
+      else if(!e) cells=[list?(mode==="trendflip"?"No flip · "+(r.trend||"unset"):"No zones"):"—",...head.slice(1).map(()=>null)];
+      else cells=mode==="trendflip"?[e.side,e.at,e.close]:[e.side,e.origin,e.at,e.low+" – "+e.high,e.until||"Open at last bar"];
+      const label=`<button type="button" class="lbtn" data-stock="${esc(r.sym).replace(/"/g,"&quot;")}">${esc(r.sym)}</button>`;
+      body+=`<tr><td>${label}${r.stale&&r.end?'<span class="stale-stock">STALE</span>':""}</td>${cells.concat([status(r),quote(r)]).map(c=>"<td>"+esc(String(c??"—"))+"</td>").join("")}</tr>`;
+    }
+  }
+  const menu=`<label>Stock <select aria-label="Stock">${rows.map(r=>`<option ${selected===r?"selected":""}>${esc(r.sym)}</option>`).join("")}</select></label>
+    <p><strong>${esc(selected.sym)}</strong> · ${status(selected)} · Quote ${quote(selected)}</p>
+    <div style="overflow:auto">${stockChart(selected,mode)}</div>${selected.bars&&!selected.bars.some(b=>b[5]!=null)?"Volume unavailable":""}`;
+  root.innerHTML=`<p>${d.session} · ${d.opened?"Regular session":"Historical"} · Prior ${d.previous} · Snapshot ${clock(d.now)} IST</p>
+    <strong>${ready.length}/${d.total} usable · ${ready.filter(r=>!r.stale).length} up to date</strong>
+    · Oldest request ${age(d.oldest)} · Batch age ${age(d.cached)} ${!d.cached?"(empty)":d.now-d.cached>=180?"(stale)":""} ${d.paused|| (d.busy?"· refreshing":d.retry?"· paused "+d.retry+"s":"")}
+    <p>Transparent approximation · No Phoenix methodology or institutional inference. ${stockRules[mode]}</p><p>Read only · Delayed 5-minute bar ends in IST, not tick times. Quote age since receipt at snapshot (live ≤30s during session). — unavailable or not observed.</p>
+    ${menu}${chart?"":stockCircles(ready,selected,d.total)}<div class="scrwrap"><table class="scr"><thead><tr>${["Stock",...head,"Last bar · age","Stream quote · age"].map(h=>"<th>"+h+"</th>").join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
+  root.querySelectorAll("details").forEach((x,i)=>{ if(i<folds.length) x.open=folds[i]; });
+  root.querySelectorAll(".scrwrap").forEach((x,i)=>{ if(scroll[i]) x.scrollTo(...scroll[i]); });
+  function pick(sym){ stockPick[mode]=sym; stockPaint(mode,d); }
+  root.querySelector("select").onchange=e=>pick(e.target.value);
+  root.onclick=e=>{
+    const button=e.target.closest("[data-stock]");
+    if(button){ pick(button.dataset.stock); root.querySelector("select").scrollIntoView({block:"center"}); }
+  };
+}
+async function stockLoad(){
+  clearTimeout(stockTimer);
+  if(!Object.hasOwn(stockRules,TAB)) return;
+  if(document.hidden){ $("stocks-"+TAB).textContent="Waiting for snapshot…"; return; }
+  if(stockBusy) return;
+  stockBusy=true;
+  const control=new AbortController(), timeout=setTimeout(()=>control.abort(),12000);
+  try{
+    const res=await fetch("/api/stock-views",{cache:"no-store",signal:control.signal});
+    if(!res.ok) throw Error();
+    const stockData=await res.json();
+    if(!document.hidden&&Object.hasOwn(stockRules,TAB)) stockPaint(TAB,stockData);
+  }catch(e){
+    if(Object.hasOwn(stockRules,TAB)) $("stocks-"+TAB).textContent="Snapshot unavailable · retrying";
+  }finally{
+    stockBusy=false; clearTimeout(timeout);
+    if(Object.hasOwn(stockRules,TAB)) stockTimer=setTimeout(stockLoad,15000);
+  }
+}
+document.addEventListener("visibilitychange",stockLoad);
+
+@@OTHER@@
+@@END@@
 // The phone menu. A drawer rather than a strip of pills, closed by picking a
 // section, tapping outside it, or Escape.
 function navOpen(){
@@ -11596,6 +11785,10 @@ function showTab(name, push){
   if(name === "market") heatMap(true);
   if(name === "sector") heatMap(true);
   if(name === "pulse"){ pulseDraw(); screenFetch(); }
+@@INDIA@@
+  stockLoad();
+@@OTHER@@
+@@END@@
   if(name === "spikes") spikeFetch();
   if(["vol","levels","internals","strength","season"].includes(name)) anaFetch();
   if(name === "gann") gannFetch();
@@ -14523,14 +14716,16 @@ function cryptoMovesPaint(d){
 }
 
 // ======================================================= momentum spikes
-let SPK = null, SPK_AT = 0;
+let SPK = null, SPK_AT = 0, spikeTimer;
 async function spikeFetch(force){
   if(!force && SPK && Date.now() - SPK_AT < 120000){ spikePaint(); return; }
   const note = $("spknote");
   if(note) note.textContent = "Loading five-minute candles…";
   try{
     SPK = await (await fetch("/api/spikes", {cache:"no-store"})).json();
-    SPK_AT = Date.now();
+    SPK_AT = SPK.pending ? 0 : Date.now();
+    clearTimeout(spikeTimer);
+    if(SPK.pending) spikeTimer=setTimeout(()=>{ if(TAB==="spikes" && SPK.pending && !document.hidden) spikeFetch(true); }, 20000);
     spikePaint();
   }catch(e){
     if(note) note.textContent = "The spike screen could not be read just now.";
@@ -14541,15 +14736,10 @@ function spikePaint(){
   if(d.error){ if(note) note.textContent = "No spikes to show: " + d.error; return; }
   if(d.kind === "crypto"){ cryptoMovesPaint(d); return; }
   const bar = $("spkbar");
-  if(bar){
-    bar.innerHTML = d.live
-      ? `<span class="lv on">live</span> this session`
-      : `<span class="lv">last session</span> ${esc(d.session || "—")} — the market is shut, `
-        + `so this is the last session that traded, not live movement.`;
-  }
+  if(bar) bar.textContent = d.status || "Cached history";
   const head = $("spkhead");
-  if(head) head.textContent = d.live ? "last five minutes" : "final five minutes of " + (d.session || "");
-  const sym = r => `<td class="sym">${esc(r.sym)}</td>`;
+  if(head) head.textContent = "bar starts in IST · may include forming bars";
+  const sym = r => `<td class="sym">${esc(r.sym)} · ${esc(r.bar_start)}</td>`;
   const px = r => `<td>${num(r.close, 2)}</td>`;
   // Above its own average, ranked by the size of the move either way: a spike
   // is a move ON volume, so both halves have to be there.

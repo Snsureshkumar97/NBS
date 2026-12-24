@@ -55,6 +55,7 @@ import real_entry
 import signal_checks
 import taker_flow
 import market_map
+import stock_views
 import signal_engine
 import ticket_watch
 import tickets
@@ -711,6 +712,7 @@ class Feed:
         self.hist = {}            # name -> DataFrame, the deep chart window
         self._ohlc_cache = {}     # (name, interval) -> (fetched_at, DataFrame)
         self._hist_cache = {}     # interval -> (fetched_at, {symbol: DataFrame}, days)
+        self.stock_refresh = stock_views.Refresh()
         self._hist_refreshing = set()
         self._hist_refresh_lock = threading.Lock()
         self._hist_warmed = False
@@ -888,10 +890,8 @@ class Feed:
         self._ohlc_cache[key] = (time.time(), df)
         return df
 
-    # Daily candles cost 0.28s a symbol and five-minute 0.29s, so the whole
-    # constituent list is about 16 seconds cold - a live endpoint with a cache
-    # in front of it, not a nightly job. Held longer than the index series
-    # because a breakout against 50 sessions does not change minute to minute.
+    # Daily candles have a longer TTL. Five-minute history is paced across
+    # feeds, so 56 symbols take at least a minute even without contention.
     _HIST_TTL = {"day": 900, "5minute": 180, "minute": 120}
     # How long past that a cached set may still be served, while a fresh one
     # loads in the background, when the market is SHUT - the candles cannot
@@ -899,7 +899,7 @@ class Feed:
     # While it trades, the allowance is only twice the refresh time.
     _HIST_STALE_OK = {"day": 6 * 3600, "5minute": 20 * 60, "minute": 10 * 60}
 
-    def constituent_history(self, interval="day", days=90):
+    def constituent_history(self, interval="day", days=90, *, background=False):
         """Candles for every index constituent, cached.
 
         Reuses eq_tokens - the same dict the heat map streams from - rather
@@ -924,8 +924,12 @@ class Feed:
                 return hit[1]
             shut = not is_market_open(now_ist(), self._ref())
             if age < (self._HIST_STALE_OK.get(interval, 0) if shut else 2 * ttl):
+                if interval == "5minute":
+                    return self.stock_refresh.request(self, hit[2], True, hit)
                 self._refresh_history_later(interval, hit[2])
                 return hit[1]
+        if interval == "5minute":
+            return self.stock_refresh.request(self, days, background, hit)
         return self._load_history(interval, days)
 
     def _refresh_history_later(self, interval, days):
@@ -946,10 +950,8 @@ class Feed:
         threading.Thread(target=run, daemon=True, name=f"hist:{interval}:{self.key}").start()
 
     def warm_history(self):
-        """Read the constituent candles once, in the background, soon after a
-        feed starts - so the first person to open Analytics or Momentum spikes
-        after a restart is not the one who waits twenty seconds for them.
-        The longest window any caller asks for, so the cache covers them all."""
+        """Warm the longest requested windows once per feed in the background.
+        Five-minute history shares admission with Momentum and stock views."""
         if self.market != "nse_index" or self._hist_warmed:
             return
         self._hist_warmed = True
@@ -965,7 +967,7 @@ class Feed:
                     pass
         threading.Thread(target=run, daemon=True, name=f"warm:{self.key}").start()
 
-    def _load_history(self, interval, days):
+    def _load_history(self, interval, days, *, batch=False):
         token = user_kite.token_for(self.email)
         if not token:
             raise RuntimeError("no Zerodha token on this account")
@@ -985,15 +987,26 @@ class Feed:
         if not tokens:
             raise RuntimeError("no constituent tokens resolved")
         out, failed, first_error = {}, 0, None
-        for sym, tok in tokens.items():
+        for sym, tok in list(tokens.items()):
+            if interval == "5minute" and not stock_views.PACER.take(_stopping):
+                return ({}, True) if batch else {}
             try:
+                requested = time.time()
                 df = provider.candles_for_token(tok, interval=interval, days=days)
             except Exception as exc:
+                if interval == "5minute" and (getattr(exc, "code", None) == 429
+                        or any(k in str(exc).lower() for k in ("429", "too many", "rate limit"))):
+                    stock_views.PACER.throttle()
+                    raise RuntimeError("Constituent rate limit") from exc
+                if interval == "5minute" and failed >= 2:
+                    raise RuntimeError("Constituent refresh paused") from exc
                 failed += 1
                 if first_error is None:
                     first_error = f"{type(exc).__name__}: {exc}"
                 continue
             if df is not None and len(df):
+                if interval == "5minute":
+                    df.attrs["requested"] = requested
                 out[sym] = df
         # A symbol with no candles and a call that cannot work are different
         # problems. Swallowing both as an empty dict is what let an empty Home
@@ -1005,7 +1018,7 @@ class Feed:
         self._hist_missing = failed
         if out:
             self._hist_cache[interval] = (time.time(), out, days)
-        return out
+        return (out, len(out) < len(tokens)) if batch else out
 
     def crypto_pulse(self, name="BTC"):
         """The only "breadth" a one-instrument market has: where open interest

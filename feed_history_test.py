@@ -22,6 +22,7 @@ class FakeKite:
         return pd.DataFrame({"close": [100.0 + i for i in range(n)]})
 feeds.KiteDataProvider = FakeKite
 feeds.user_kite.token_for = lambda email: "tok"
+feeds.user_kite.api_key_for = lambda email: "fixture"
 SHUT = {"v": True}
 feeds.is_market_open = lambda now, ref=None: not SHUT["v"]
 
@@ -65,6 +66,11 @@ before = len(CALLS); s = time.time(); f.constituent_history("day", days=400); to
 check("an hour old during a session: waits for fresh figures", took >= 0.35 and len(CALLS) == before + 2, f"{took:.2f}s")
 
 print("4. ONE REFRESH AT A TIME")
+# Force an unfinished historical session, independent of the machine calendar.
+import datetime as dt
+import stock_views
+fixture_start = dt.datetime.now(stock_views.IST)
+stock_views.history_session = lambda: (fixture_start, False)
 SHUT["v"] = True
 ts, data, days = f._hist_cache["5minute"] if "5minute" in f._hist_cache else (None, None, None)
 f.constituent_history("5minute", days=5)
@@ -73,7 +79,9 @@ f._hist_cache["5minute"] = (ts - 600, data, days)
 before = len(CALLS)
 for _ in range(5):
     f.constituent_history("5minute", days=5)
-time.sleep(0.8)
+deadline = time.monotonic() + 4
+while f.stock_refresh.running and time.monotonic() < deadline:
+    time.sleep(.02)
 check("five stale reads start one refresh, not five", len(CALLS) == before + 2, len(CALLS) - before)
 
 print("5. WARM-UP")
