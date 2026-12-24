@@ -1844,7 +1844,8 @@ REGIME_OR_REQUIRE_BREAK = False
 # -5,936 / -40,517 (Midcap's past the exception). The rules as they run with 2.0 and RULES_EXIT "breakeven_t1": -99,599
 # / +18,758 pooled against -468,076 / -74,582 - about a quarter of the trades (807 / 290 against 3,363 / 996). Less
 # loss, not yet a profit before Aug 2025.
-MIN_REWARD_RISK_T3 = {"nse_index": 2.0, "crypto": 1.0}
+# Indian-index ticket gate: T3 room must be at least 1.5 times the stop distance.
+MIN_REWARD_RISK_T3 = {"nse_index": 1.5, "crypto": 1.0}
 
 
 def min_reward_risk_t3(index_key=None):

@@ -70,7 +70,7 @@ print("1. AS IT SHIPS")
 check("config.RULES_EXIT is 'breakeven_t1_t2' (4 Dec 2026, exit_t2_ladder_study.py)", config.RULES_EXIT == "breakeven_t1_t2",
       config.RULES_EXIT)
 for k in ("NIFTY", "BANKNIFTY", "SENSEX", "MIDCPNIFTY"):
-    check(f"{k}: the reward:risk gate needs 2.0", config.min_reward_risk_t3(k) == 2.0, config.min_reward_risk_t3(k))
+    check(f"{k}: the reward:risk gate needs 1.5", config.min_reward_risk_t3(k) == 1.5, config.min_reward_risk_t3(k))
 check("crypto's gate is untouched at 1.0", config.MIN_REWARD_RISK_T3["crypto"] == 1.0, config.MIN_REWARD_RISK_T3)
 src = open(os.path.join(HERE, "tickets.py")).read()
 check("a new Indian ticket freezes config.RULES_EXIT", '"rules_exit": _cfg("RULES_EXIT", "steps") if self.market == '
@@ -139,13 +139,13 @@ check("another system's ticket is not breakeven_t1", tickets.breakeven_at_t1(t) 
 check("a rules ticket is", tickets.breakeven_at_t1(mk()) is True)
 check("a plain-exit ticket is not", tickets.breakeven_at_t1(mk(plain_exit=True)) is False)
 
-print("8. THE REWARD:RISK GATE AT 2.0 ON AN INDIAN INDEX")
+print("8. THE REWARD:RISK GATE AT 1.5 ON AN INDIAN INDEX")
 b = book()
 rec = lambda t3: {"index": "NIFTY", "spot": 25000.0, "risk_points": 50.0, "index_targets": [25040.0, 25070.0, t3]}
-h = b._reward_hold("NIFTY", rec(25090.0))
-check("1.8 to 1 is held - LOW REWARD", h is not None and h[0] == "low_rr" and "at least 2x" in h[2], h)
-check("exactly 2.0 to 1 passes", b._reward_hold("NIFTY", rec(25100.0)) is None)
-check("2.2 to 1 passes", b._reward_hold("NIFTY", rec(25110.0)) is None)
+h = b._reward_hold("NIFTY", rec(25074.5))
+check("1.49 to 1 is held - LOW REWARD", h is not None and h[0] == "low_rr" and "at least 1.5x" in h[2], h)
+check("exactly 1.5 to 1 passes", b._reward_hold("NIFTY", rec(25075.0)) is None)
+check("1.6 to 1 passes", b._reward_hold("NIFTY", rec(25080.0)) is None)
 
 print("9. THE PAGE")
 web = open(os.path.join(HERE, "web_server.py")).read()
@@ -160,7 +160,7 @@ import nbs_site
 html = nbs_site.how_page()
 check("how-it-works describes the new plan", "when T1 is reached the stop moves to the entry price" in html
       and "when T2 is reached it moves up to T1" in html)
-check("how-it-works shows 2.0 on the Indian indices", "2.0</code> on the Indian indices" in html)
+check("how-it-works shows 1.5 on the Indian indices", "1.5</code> on the Indian indices" in html)
 
 print("10. \"breakeven_t1_t2\" (the user, 4 Dec 2026): AT T1 THE STOP TO ENTRY, AT T2 UP TO T1, OUT AT T3")
 L = "breakeven_t1_t2"
