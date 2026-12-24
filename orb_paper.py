@@ -20,6 +20,8 @@ from orb_records import Journal, JournalBusy, PaperJournal, UnverifiedWrite
 
 BAR = pd.Timedelta(minutes=15)
 OPEN = dt.time(9, 15)
+REGULAR_END = dt.time(15, 30)
+OUTSIDE_HOURS = "ORB unavailable outside regular hours (09:15–15:30 IST)."
 ENTRY_WINDOW_S = trend_rider.ENTRY_WINDOW_S
 COLS = ["Open", "High", "Low", "Close"]
 EXIT_STATUS = "CLOSED — out at 15:15 (15m ORB, no target)"
@@ -177,6 +179,9 @@ def evaluate(index_key, df, now=None, stats=None, fetched=None):
     def unavailable(why):
         return dict(ready=False, side=0, fresh=False, values={}, why=why)
 
+    # The last regular bar starts at 15:15. No later forming marker is expected.
+    if now.time() >= REGULAR_END:
+        return unavailable(OUTSIDE_HOURS)
     if now.weekday() >= 5:
         return unavailable("Special weekend session - no ORB trade.")
     if now.time() < _first_start():
@@ -522,7 +527,11 @@ class PaperDesk:
         for name in self.indices():
             pub = self.book.public(name)
             reading = readings.get(name) or {}
-            if reading.get("session") != today:
+            if now.time() >= REGULAR_END:
+                # Polls can outlast the last analysis pass. Keep ticket and journal status separate.
+                reading = dict(on=True, session=today, ready=False, side=0, why=OUTSIDE_HOURS,
+                               first=None, range_high=None, range_low=None)
+            elif reading.get("session") != today:
                 reading = {"on": True, "why": "No reading for today yet."}
             by[name] = dict(reading, ticket=pub.get("ticket") if current["state"] == "valid" else None)
         readable = current["state"] in ("absent", "valid", "unresolved")

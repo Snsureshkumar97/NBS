@@ -144,6 +144,17 @@ fast = frame([first_hour[0], (22520,22600,22500,22590), (22590,22900,22000,22010
 def read(data, hm):
     return orb.evaluate("NIFTY", data, now=at(hm).tz_convert("UTC"), stats=actual)
 
+regular = frame([(22500, 22560, 22440, 22500)] * 25)
+gap = regular.drop(regular.index[4])
+check("15:29 still accepts the 15:15 forming marker", read(regular, "15:29")["ready"])
+check("15:29 still diagnoses a missing bar", "Missing" in read(gap, "15:29")["why"])
+for hm in ("15:30", "23:27"):
+    for label, data in (("complete", regular), ("gap", gap), ("absent", None)):
+        result = read(data, hm)
+        check(f"{hm} {label} data is outside regular hours",
+              "unavailable outside regular hours" in result["why"] and not result["ready"]
+              and not result["fresh"] and result["side"] == 0 and not result["values"])
+
 ready = read(fast.iloc[:2], "09:30")
 check("09:30 range only, ignore forming breakout", ready["ready"] and ready["values"]["range_low"] == 22440
       and ready["side"] == 0 and read(fast.iloc[:2], "09:44:59")["side"] == 0)
@@ -516,6 +527,34 @@ def running(tag):
     d = start(f)
     assert d.step("NIFTY", fresh)[0]["kind"] == "opened"
     return d, f, d._open_trade("NIFTY")["premium_sl"]
+
+
+f = account("after-hours")
+d = start(f)
+f.candles = gap
+CLOCK["now"] = at("15:29")
+assert not d.step("NIFTY", fresh)
+assert "Missing" in d.public()["by_index"]["NIFTY"]["why"]
+CLOCK["now"] = at("15:30")
+check("dashboard expires the cached diagnosis without another step",
+      d.public()["by_index"]["NIFTY"]["why"] == orb.OUTSIDE_HOURS)
+CLOCK["now"] = at("23:27")
+f.candles = regular
+assert not d.step("NIFTY", fresh)
+check("late dashboard shows no signal or ticket", d.readings["NIFTY"]["why"] == orb.OUTSIDE_HOURS
+      and not d.public()["by_index"]["NIFTY"]["ready"] and not paths(f)[1].exists())
+
+d, f, _ = running("after-hours-active")
+assert d.public()["by_index"]["NIFTY"]["ticket"]["open"]
+before_gap = paths(f)[1].read_bytes()
+CLOCK["now"] = at("23:27")
+f.candles = None
+assert not d.step("NIFTY", fresh)
+late = d.public()
+check("after-hours status preserves the unresolved ticket warning and OPEN row",
+      late["by_index"]["NIFTY"]["why"] == orb.OUTSIDE_HOURS
+      and late["journal_15m"]["state"] == "unresolved" and late["journal_15m"]["blocked"]
+      and paths(f)[1].read_bytes() == before_gap)
 
 
 # A dashboard poll can drain the whole batch before the feed loop runs.
