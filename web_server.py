@@ -5159,44 +5159,6 @@ button.mgroup:hover{color:var(--ink-2)}
 :root[data-look="kite"] .mkt.bull .nm{color:var(--up)}
 :root[data-look="kite"] .mkt.bear .nm{color:var(--down)}
 @media (min-width:901px){
-  /* -- the menu becomes the bar across the top -- */
-  :root[data-look="kite"] .side{top:0;left:0;right:0;bottom:auto;width:auto;height:52px;flex-direction:row;
-    align-items:center;gap:0;padding:0 24px;overflow:visible;border-right:0;border-bottom:1px solid var(--bd);
-    background:var(--surface);z-index:80}
-  :root[data-look="kite"] .sbrand{padding:0 28px 0 0;flex:none}
-  :root[data-look="kite"] .sbrand small,:root[data-look="kite"] .sidechips{display:none}
-  :root[data-look="kite"] .menu{flex-direction:row;align-items:stretch;gap:0;margin-left:auto;height:52px}
-  :root[data-look="kite"] .menu p.mgroup{display:none}
-  :root[data-look="kite"] .menu .tab,:root[data-look="kite"] button.mgroup.mtoggle{
-    display:flex;align-items:center;gap:4px;height:52px;padding:0 14px;margin:0;width:auto;background:transparent;
-    border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--ink-2);font-size:14px;font-weight:400;
-    letter-spacing:0;text-transform:none;white-space:nowrap}
-  :root[data-look="kite"] .menu .tab i{display:none}
-  :root[data-look="kite"] .menu .tab:hover,:root[data-look="kite"] button.mgroup.mtoggle:hover{background:transparent;color:var(--ink)}
-  :root[data-look="kite"] .menu .tab.on{background:transparent;border-color:transparent;color:var(--brand);
-    border-bottom-color:var(--brand)}
-  :root[data-look="kite"] .mgrp{position:relative;display:flex;align-items:stretch;margin:0}
-  :root[data-look="kite"] .mgrp:has(.tab.on) > .mtoggle{color:var(--brand);border-bottom-color:var(--brand)}
-  :root[data-look="kite"] .mgroup .chev .ico{width:12px;height:12px}
-  :root[data-look="kite"] .mgrp[data-open="true"] > .mtoggle .chev .ico{transform:rotate(180deg)}
-  :root[data-look="kite"] .mgrp[data-open="false"] > .mtoggle .chev .ico{transform:none}
-  /* a group's pages drop down under its name */
-  :root[data-look="kite"] .mgrp-items{position:absolute;top:52px;right:0;min-width:230px;flex-direction:column;gap:0;
-    background:var(--surface);border:1px solid var(--bd);padding:6px 0;z-index:90}
-  :root[data-look="kite"] .mgrp-items .tab{height:auto;width:100%;padding:10px 18px;border:0;justify-content:flex-start;
-    border-left:2px solid transparent}
-  :root[data-look="kite"] .mgrp-items .tab.on{border-left-color:var(--brand);border-bottom-color:transparent;background:var(--raised)}
-  :root[data-look="kite"] .mgrp-items .looksw{margin:8px 0 0;padding:10px 18px 4px;border-top:1px solid var(--bd-soft)}
-  :root[data-look="kite"] .mgrp-items .sidefoot{margin:0;padding:8px 18px 6px;border-top:0}
-  :root[data-look="kite"] .main{margin-left:0;padding-top:52px}
-  /* a laptop-width bar has the room for the names of the pages but not for the wordmark and roomy padding */
-  @media (max-width:1180px){
-    :root[data-look="kite"] .sbrand > div{display:none}
-    :root[data-look="kite"] .sbrand{padding-right:12px}
-    :root[data-look="kite"] .side{padding:0 12px}
-    :root[data-look="kite"] .menu .tab,:root[data-look="kite"] button.mgroup.mtoggle{padding:0 9px;font-size:13.5px}
-  }
-  :root[data-look="kite"] header{top:52px}
   :root[data-look="kite"] .hd{padding:6px 24px;min-height:40px}
   /* -- the indices: a watchlist down the left, the page beside it -- */
   :root[data-look="kite"] .wrap{max-width:none;padding:0 24px 64px;display:grid;
@@ -5249,7 +5211,6 @@ button.mgroup:hover{color:var(--ink-2)}
 /* 9. the session's counts are a row of figures with their labels beneath, as Kite sets "Margins used / Opening balance" */
 @media (min-width:901px){
   /* 1 and 8. the left column: the watchlist and, under it, the state of the day (the strip that sat under the bar is here) */
-  :root[data-look="kite"] header{display:none}
   /* The column is the whole height of the page's rows and the sticky part lives INSIDE it: Chrome lets a sticky
      grid item slide over every row of the grid, the footer's included, but not out of its own parent. */
   :root[data-look="kite"] .wrap > .kcol{display:block;grid-column:1;grid-row:1 / span 6;align-self:stretch;margin-top:16px}
@@ -5262,8 +5223,6 @@ button.mgroup:hover{color:var(--ink-2)}
   :root[data-look="kite"] .kh{padding:11px 16px;font-size:12px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;
     color:var(--ink-3);border-bottom:1px solid var(--bd-soft)}
   :root[data-look="kite"] .kb{padding:12px 16px}
-  :root[data-look="kite"] .kstat{display:flex;align-items:center;gap:10px;padding:0 4px;font-size:13px;color:var(--ink-3)}
-  :root[data-look="kite"] .kstat b{color:var(--ink);font-weight:500}
   :root[data-look="kite"] .kliveb .kb{display:flex;align-items:center;justify-content:space-between;font-size:14px}
   :root[data-look="kite"] .klive{position:relative;min-width:82px;padding:6px 12px 6px 34px;font:inherit;font-size:13px;font-weight:600;
     color:var(--ink-2);background:var(--surface);border:1px solid var(--bd);border-radius:var(--r);cursor:pointer;text-align:left}
@@ -5397,14 +5356,13 @@ button.mgroup:hover{color:var(--ink-2)}
    ===================================================================== */
 .sidechips{display:none}
 @media (max-width:720px){
-  /* -- the top bar: one row -- */
+  /* -- the top bar -- */
   header .hd{flex-wrap:nowrap;gap:8px;padding:8px 12px;min-height:52px;align-items:center}
   .hd .navbtn{flex:1 1 auto;justify-content:flex-start;min-width:0;padding:6px 12px 6px 10px;min-height:40px}
   .hd .navbtn span{max-width:none;font-size:15px;font-weight:700}
   .hd .status{flex:0 0 auto;padding:6px 10px;gap:6px;min-height:36px}
   .hd .status .st-mkt{overflow:visible;text-overflow:clip;max-width:none;font-size:12.5px;white-space:nowrap}
-  .hd .row{display:none !important}
-  /* the two chips that were up there, at the top of the menu instead */
+  /* Keep the menu copies available while the drawer is open. */
   .sidechips{display:flex;flex-direction:column;gap:8px;margin:0 0 14px;padding:0 4px}
   .sidechips .chip{display:flex;justify-content:flex-start;min-height:40px;white-space:normal;line-height:1.3}
   .sidechips .chip[hidden],.sidechips .chip[style*="display: none"]{display:none}
@@ -5530,25 +5488,7 @@ button.mgroup:hover{color:var(--ink-2)}
 :root[data-look="kite"] :is(.lbtn.on,.lbtn.tf.on,.aipicker .lbtn.on,.acct i,.bmsg.user,.skip,.looksw button.on){background:var(--accent-strong);
   border-color:var(--accent-strong);color:#fff}
 :root[data-look="kite"] .notice.risk{border-radius:var(--r)}
-/* -- the menu: a floating bar with the page you are on as a lifted pill, not an orange underline -- */
 @media (min-width:901px){
-  :root[data-look="kite"] .side{top:12px;left:24px;right:24px;height:56px;border:1px solid var(--bd);border-radius:16px;
-    background:var(--surface);box-shadow:var(--shadow) !important;padding:0 8px 0 16px}
-  :root[data-look="kite"] .sbrand b,:root[data-look="kite"] .sbrand strong{font-family:var(--f-disp);font-weight:800;letter-spacing:-.3px}
-  :root[data-look="kite"] .menu{height:56px;align-items:center;gap:2px}
-  :root[data-look="kite"] .menu .tab,:root[data-look="kite"] button.mgroup.mtoggle{height:38px;padding:0 12px;border:0;border-radius:10px;
-    font-size:13.5px;font-weight:500;color:var(--ink-2)}
-  :root[data-look="kite"] .menu .tab:hover,:root[data-look="kite"] button.mgroup.mtoggle:hover{background:var(--raised);color:var(--ink)}
-  :root[data-look="kite"] .menu .tab.on,:root[data-look="kite"] .mgrp:has(.tab.on) > .mtoggle{background:var(--raised);color:var(--ink);
-    border-bottom-color:transparent;box-shadow:0 0 0 1px var(--bd) inset !important}
-@@INDIA@@
-  .mgrp[data-grp="market"] .mgrp-items{max-height:calc(100vh - 72px);overflow-y:auto}
-@@OTHER@@
-@@END@@
-  :root[data-look="kite"] .mgrp-items{top:50px;border-radius:14px;padding:6px;box-shadow:0 18px 40px -14px rgba(0,0,0,.45) !important}
-  :root[data-look="kite"] .mgrp-items .tab{height:auto;border-left:0;border-radius:9px;padding:9px 12px}
-  :root[data-look="kite"] .mgrp-items .tab.on{border-left-color:transparent;box-shadow:none !important}
-  :root[data-look="kite"] .main{padding-top:84px}
   :root[data-look="kite"] .wrap > .kcol{margin-top:4px}
   :root[data-look="kite"] .kcol > .kstick{top:84px;max-height:calc(100vh - 96px)}
   :root[data-look="kite"] #markets .mkt{background:transparent}
@@ -5630,14 +5570,6 @@ button.mgroup:hover{color:var(--ink-2)}
   :root[data-look="kite"] .mseg small{font-family:var(--f-mono);font-weight:500;opacity:.8}
   :root[data-look="kite"] .wrap > .mrail{grid-column:1 / -1;grid-row:1;margin-top:16px}
   :root[data-look="kite"] .wrap > .kcol{grid-row:2 / span 6;margin-top:14px}
-  /* with the switch in the bar there is no room for the wordmark and roomy tabs until a very wide screen */
-  :root[data-look="kite"] .side:has(.mseg:not([hidden])) .menu .tab,
-  :root[data-look="kite"] .side:has(.mseg:not([hidden])) button.mgroup.mtoggle{padding:0 9px}
-  @media (max-width:1600px){:root[data-look="kite"] .side:has(.mseg:not([hidden])) .sbrand > div{display:none}
-    :root[data-look="kite"] .side:has(.mseg:not([hidden])) .sbrand{padding-right:10px}}
-  @media (max-width:1280px){:root[data-look="kite"] .mseg small{display:none}
-    :root[data-look="kite"] .side:has(.mseg:not([hidden])) .menu .tab,
-    :root[data-look="kite"] .side:has(.mseg:not([hidden])) button.mgroup.mtoggle{padding:0 7px;font-size:13px}}
   :root[data-look="kite"] .mrail > #markets{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:0;
     border:0;background:none;box-shadow:none !important;overflow:visible}
   :root[data-look="kite"] .mrail > #markets::before{display:none}
@@ -5704,6 +5636,176 @@ button.mgroup:hover{color:var(--ink-2)}
 .stock-older{padding:8px 12px;background:var(--raised);border-left:3px solid var(--ink-2)}
 @@OTHER@@
 @@END@@
+
+/* Workspace surfaces. Keep direction, fills and order warnings on their own semantic colours. */
+:root[data-look="kite"]{
+  --f-ui:system-ui,-apple-system,sans-serif;--f-disp:var(--f-ui);
+  --f-mono:ui-monospace,Menlo,monospace;
+  --r-sm:7px;--r:10px;--r-lg:14px;
+  --shadow:0 2px 4px rgb(17 43 62 / 5%);
+  --space:clamp(14px,1.6vw,28px);
+  --tint:color-mix(in srgb,var(--accent) 9%,var(--surface));
+}
+:root[data-look="kite"][data-scheme="light"]{
+  --bg:#eff3f7;--surface:#fff;--raised:#f4f7fa;--sunken:#e7eef4;
+  --ink:#12263c;--ink-2:#40556a;--ink-3:#57697d;--bd:#d5dfe8;--bd-soft:#e3eaf0;
+  --brand:#1258ac;--accent:#1258ac;--accent-strong:#104f9a;--accent-text:#104f9a;--atm:#e5f1ff;
+}
+:root[data-look="kite"][data-scheme="dark"]:not([data-skin]){
+  --bg:#091320;--surface:#111f30;--raised:#192b40;--sunken:#0b1929;
+  --ink:#f0f6ff;--ink-2:#c3d2e3;--ink-3:#9cb1c8;--bd:#314359;--bd-soft:#25374c;
+  --brand:#85bdff;--accent:#85bdff;--accent-strong:#195daa;--accent-text:#a0caff;--atm:#173457;
+}
+:root[data-look] :focus-visible{outline:3px solid var(--accent);outline-offset:3px;scroll-margin-block:100px}
+:root[data-look] #side{background:#102338;color:#f5faff;border:0;overscroll-behavior:contain;
+  --ink:#fff;--ink-2:#d4e1ef;--ink-3:#a8bbd1;--accent:#90c9ff;--accent-strong:#245ca3;
+  --raised:#203851;--surface:#152c44;--bd:#395068;--bd-soft:#2b435c}
+#side > *{flex-shrink:0}
+#side .sbrand{font-size:19px;letter-spacing:-.6px;padding:6px 8px 18px}
+#side .sbrand small{font-size:11px;line-height:1.5;text-transform:none;letter-spacing:0}
+#side .mseg{margin:0 0 8px;flex-wrap:wrap}
+#side .mseg button{flex:auto;justify-content:space-between}
+#side .mgroup{font:700 11px/1.4 var(--f-ui);letter-spacing:1.4px;color:var(--ink-3)}
+#side .mtoggle:hover,#side .tab:hover{background:#203951;color:white}
+#side .tab{font-size:14px;line-height:1.35;font-weight:500;padding:9px 10px;border-radius:8px}
+#side .tab.on i{color:#a6d7ff}
+#side .tab.on{color:white;background:#25476c;border-color:#365d85;box-shadow:inset 3px 0 #89c8ff!important}
+#side .looksw{padding:14px 0 0;flex-wrap:wrap}
+#side .looksw span{width:100%}
+#side .sidefoot{padding-inline:4px}
+#navclose{display:none}
+:root[data-look] header{display:block;top:0}
+:root[data-look] header .hd{flex-wrap:wrap;overflow:visible}
+:root[data-look] .hd .status{display:flex;flex-wrap:wrap;max-width:100%;height:auto;white-space:normal}
+:root[data-look] .status :is(.feedtag,.st-clock){display:inline-flex}
+:root[data-look] #riskbox{background:var(--note-bg);color:var(--note-ink);border:1px solid var(--note-bd);padding:10px 14px}
+:root[data-look] #riskbox > summary{white-space:normal;overflow:visible;font-size:13px;line-height:1.55}
+:root[data-look] :is(.sections,.mrail,.kcol,.kstick,.pane,.grid > *,.grid2 > *){min-width:0}
+@media(min-width:901px){
+  :root[data-look] .hd #kite{font-weight:650;padding:6px 12px;background:var(--tint);color:var(--accent-text)}
+  :root[data-look] .hd{min-height:50px;padding:8px var(--space)}
+  :root[data-look] .wrap{grid-template-columns:minmax(0,1fr) clamp(260px,20vw,344px);
+    gap:0 var(--space);padding-inline:var(--space);max-width:1920px}
+  :root[data-look] .wrap > *{grid-column:1 / -1}
+  :root[data-look] .wrap > .mrail{grid-row:auto;margin-top:12px}
+  :root[data-look] .wrap > .sections{grid-column:1;grid-row:work;margin-top:16px}
+  :root[data-look] .wrap{grid-template-rows:repeat(5,auto) [work] auto [disclosures] auto}
+  :root[data-look] .wrap > footer{grid-row:disclosures}
+  :root[data-look] .wrap > #kcol{grid-column:2;grid-row:work;margin-top:16px}
+  :root[data-look] #kcol .kstick{top:70px;max-height:calc(100dvh - 88px)}
+  :root[data-look] #kside{gap:12px}
+  :root[data-look] .mrail #markets .mkt{padding:10px 14px;box-shadow:none!important;min-width:0;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);overflow-wrap:anywhere}
+  :root[data-look] .mrail #markets .mkt .ex{white-space:normal}
+  :root[data-look] .mrail #markets .mkt .st{min-width:0;max-width:100%}
+  :root[data-look] .mrail #markets .mkt[aria-selected=true]{background:var(--tint);box-shadow:inset 0 -3px var(--accent)!important}
+}
+@media(min-width:901px) and (max-width:1379px){
+  :root[data-look] .wrap{display:block}
+  :root[data-look] #kcol .kstick{position:static;max-height:none}
+  :root[data-look] #kside{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));padding:4px}
+  :root[data-look] #kside .kbox{min-width:0;overflow:auto}
+}
+@media(max-width:900px){
+  #navclose{display:block;position:absolute;right:8px;top:10px;width:44px;height:44px;
+    background:var(--raised);border:1px solid var(--bd);color:white;font-size:24px}
+  #side .tab,#side button{min-height:44px}
+  #side select{background:#19334d;color:white}
+  :root[data-look] .hd .status{flex:1 1 auto;gap:7px}
+  :root[data-look] .hd .row{flex:1 1 100%;min-width:0;flex-wrap:wrap!important;justify-content:space-between}
+  :root[data-look] .hd .row .chip{max-width:100%;white-space:normal;overflow-wrap:anywhere;padding:4px;min-height:40px}
+  :root[data-look] #mktsw:disabled{opacity:1;color:var(--ink)}
+  :root[data-look] #navbtn{flex:0 1 auto}
+  :root[data-look] .mrail #markets{grid-auto-columns:minmax(148px,1fr);overflow-x:auto;padding:4px}
+  :root[data-look] .mrail .mkt :is(.nm,.ex,.st){white-space:normal;overflow-wrap:anywhere}
+  :root[data-look] #side .sbrand{padding-right:44px}
+  :root[data-look] .botnav button.on{background:var(--tint);border-radius:8px}
+  :root[data-look] .botnav button{min-width:0;font-size:clamp(10px,3vw,12px)}
+  :root[data-look] .pane > .card{padding:14px}
+}
+
+/* Panel titles, tables and tools */
+:root[data-look] .pane .eyebrow{font:650 16px/1.4 var(--f-ui);letter-spacing:-.25px;text-transform:none;color:var(--ink)}
+:root[data-look] .pane :is(.sub,.gnote,.hsub,.botwatchnote){line-height:1.6;font-size:13px}
+:root[data-look] .pane :is(.scrwrap,.chainwrap,.watchwrap,.kd-sumw){overflow:auto;max-width:100%;border:1px solid var(--bd);border-radius:var(--r)}
+:root[data-look] .pane th{font-size:12px;letter-spacing:.2px;color:var(--ink-2)}
+:root[data-look] .pane td{font-variant-numeric:tabular-nums}
+:root[data-look] .pane tbody tr:hover td{box-shadow:inset 0 -1px var(--accent)!important}
+:root[data-look] .pane :is(.scrctl,.botwatch,.jhead,.lswitch){flex-wrap:wrap;gap:10px}
+:root[data-look] .pane :is(.scrctl,.botwatch,#tsetcard > .gnote){background:var(--raised);padding:14px;border-radius:var(--r)}
+:root[data-look] :is(.botlog,.tvframe,#cv){border:1px solid var(--bd);border-radius:var(--r)}
+:root[data-look] .pane[data-pane=chart] :is(#colL,#colR) > .card{padding:16px;background:var(--surface);border:1px solid var(--bd);border-radius:var(--r-lg)}
+:root[data-look] .pane :is(.jhead,.thead){padding-bottom:12px;border-bottom:1px solid var(--bd-soft)}
+:root[data-look] .pane .grid2{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+:root[data-look] .pane .jbadge.live{font-weight:750;border:1px solid currentColor}
+
+/* Data-heavy panes share a summary row, with controls kept separate from figures. */
+:root[data-look] .pane :is(.chainkpi,.jkpi,.jkpi3):not(:empty){
+  grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:16px;
+  background:var(--raised);border-radius:var(--r);padding:14px}
+:root[data-look] .pane .psum b{white-space:normal;overflow-wrap:anywhere}
+:root[data-look] .pane :is(.clockbar,.mapbar,.jscope,.spkbar,.aipicker,.decbar,.dashbulk){
+  flex-wrap:wrap;gap:8px;max-width:100%}
+:root[data-look] .pane :is(.jcalhead,.jactions,.kdl-head){padding-block:10px}
+:root[data-look] #kdlots{overflow-x:auto;padding:4px}
+:root[data-look] #kdlots .kdl-tab{width:100%;max-width:none}
+:root[data-look] #kdlots .kdl-tab td{padding:12px 12px 12px 4px}
+:root[data-look] #tsetcard > .gnote{border-left:3px solid var(--warn);color:var(--ink-2)}
+:root[data-look] .pane :is(.jnotes,.botstart,.admquick){margin-block:16px}
+:root[data-look] #news{grid-template-columns:repeat(auto-fit,minmax(min(350px,100%),1fr));gap:12px;margin-top:16px}
+:root[data-look] #news a{background:var(--raised);border:1px solid var(--bd);border-radius:var(--r);
+  padding:16px;line-height:1.5;overflow-wrap:anywhere}
+:root[data-look] #news a:hover{border-color:var(--accent)}
+:root[data-look] #news .m{flex-wrap:wrap;margin-top:10px}
+:root[data-look] .pane:is([data-pane=levels],[data-pane=greeks],[data-pane=spikes]).on{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));column-gap:16px;align-items:start}
+:root[data-look] :is(#lvlcard,#gkheadcard,#gkchaincard){grid-column:1/-1}
+:root[data-look] .pane .grid2 > .card{min-width:0}
+:root[data-look] .pane details.about{border-top:1px solid var(--bd-soft);padding-top:8px}
+:root[data-look] .pane details.about > summary{color:var(--accent-text);font-weight:600;padding-block:6px}
+:root[data-look] #feed::before{content:"Feed · ";white-space:pre}
+:root[data-look] #mkt{white-space:normal;overflow-wrap:anywhere}
+:root[data-look] #feed.off{color:var(--note-ink);background:var(--note-bg);border-color:var(--note-bd)}
+:root[data-look] #tlivestat.err{background:var(--warn-bg);color:var(--warn-strong)}
+
+/* Session overview */
+:root[data-look] .welcome{background:linear-gradient(110deg,var(--tint),var(--surface) 80%);
+  border:1px solid var(--bd);border-radius:var(--r-lg);padding:var(--space);gap:16px;flex-wrap:wrap}
+:root[data-look] .welcome h1{font-size:clamp(23px,2vw,34px);letter-spacing:-.8px;overflow-wrap:anywhere}
+:root[data-look] .welcome .eyebrow{color:var(--accent-text);font-size:12px;letter-spacing:1.4px;text-transform:uppercase}
+:root[data-look] :is(.kd-kpi,.kpossum):not(:empty){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));
+  background:var(--surface);border:1px solid var(--bd);padding:16px;border-radius:var(--r-lg);gap:18px;overflow-wrap:anywhere}
+:root[data-look] .psum.kd-kpi b{font-size:22px;font-weight:650}
+:root[data-look] .kd-top{gap:16px}
+:root[data-look] .dcard{padding:16px}
+:root[data-look] .dcard:hover{border-color:var(--accent)}
+
+/* Signal ticket, then context. Keep the actual ticket controls in DOM order. */
+:root[data-look] .pane[data-pane=signal] .top3{order:3;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr))}
+:root[data-look] .herocard#sigcard{margin-top:0!important;padding:var(--space)!important;border-radius:var(--r-lg);
+  background:linear-gradient(var(--tint),transparent 160px),var(--surface);column-gap:20px}
+#sigcard > .thead{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+#sigcard #teyebrow{color:var(--accent-text);font-size:14px;letter-spacing:1px;text-transform:uppercase}
+#sigcard > .hero{margin:14px 0;flex-wrap:wrap}
+#sigcard #bias{font-size:clamp(24px,2.6vw,38px);line-height:1.2;letter-spacing:-.8px;overflow-wrap:anywhere}
+#sigcard #tlivestat,#sigcard #twhy,#sigcard #tovernight{padding:12px;border:1px solid currentColor;border-radius:var(--r);overflow-wrap:anywhere}
+#sigcard #lswitch{background:var(--raised);border:1px solid var(--bd);padding:8px;border-radius:var(--r);margin-block:16px 8px}
+#sigcard #lotswrap{flex-wrap:wrap;max-width:100%}
+#sigcard #riskline:not(:empty){font-size:14px;padding:10px;margin:0}
+#sigcard #ladder{background:var(--surface)}
+#sigcard :is(#gauges,#room,#sigcpr,#sigmovers):not(:empty){border-top:1px solid var(--bd);padding-top:16px;margin-top:16px}
+#sigcard :is(#ladder,#risk,#rr,#tiles):empty,#sigcard #risk:has(#riskline:empty){display:none}
+@media(max-width:1100px){
+  :root[data-look] #sigcard > :is(#gauges,#room,#sigcpr,#sigmovers){grid-column:1/-1;grid-row:auto}
+  :root[data-look] #sigcard #tiles{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px}
+}
+@media(max-width:560px){
+  :root[data-look] #ladder{padding:4px 10px}
+  :root[data-look] #ladder > .rung{grid-template-columns:14px minmax(0,1fr) auto;
+    grid-template-areas:"d k n" ". od rs" ". bar bar";column-gap:8px}
+  :root[data-look] #ladder > .rung > .od{display:block;text-align:left}
+  :root[data-look] #ladder > .rung > .k{white-space:normal}
+}
 </style>
 <script>
 // There is one look, Zerodha's, in three schemes: white (the default), dark, and terminal (27 Oct 2026) - the dark
@@ -5761,7 +5863,8 @@ button.mgroup:hover{color:var(--ink-2)}
  </div>
 </div>
 
-<aside class="side" id="side">
+<aside class="side" id="side" aria-label="Workspace">
+ <button id="navclose" type="button" aria-label="Close menu">×</button>
  <a class="sbrand" href="/" style="color:inherit;text-decoration:none">
   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="6" fill="#1b1b20" stroke="#2a2a31"/><rect x="4.6" y="11.5" width="2.2" height="6" rx="1" fill="#3a4050"/><rect x="8.3" y="9.5" width="2.2" height="8" rx="1" fill="#3a4050"/><rect x="12" y="6.5" width="2.6" height="11" rx="1.1" fill="#4d94e8"/><rect x="16.4" y="12.5" width="2.2" height="5" rx="1" fill="#3a4050"/><circle cx="13.3" cy="4.4" r="2.1" fill="#4caf50"/><path d="M12.4 4.4l.7.7 1.3-1.4" stroke="#0d1117" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
   <div>TradePicker<small id="sidesub">Nifty · Bank Nifty · Sensex · Bitcoin</small></div>
@@ -5771,7 +5874,7 @@ button.mgroup:hover{color:var(--ink-2)}
   <select class="chip" id="sidemkt" hidden aria-label="Switch market"></select>
   <a class="chip" id="sidekite" href="/connect" hidden>Connect Zerodha</a>
  </div>
- <nav class="menu" id="tabs" role="tablist" aria-label="Sections">
+ <nav class="menu" id="tabs" role="tablist" aria-orientation="vertical" aria-label="Sections">
   <button class="tab on" data-tab="home" role="tab" type="button"><i><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></i>Home</button>
   <button class="tab" data-tab="positions" role="tab" type="button"><i><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2"/><path d="M3 13h18"/></svg></i>Positions</button>
   <button class="tab" data-tab="tradeset" role="tab" type="button"><i><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></i>Trade settings</button>
@@ -5864,9 +5967,9 @@ button.mgroup:hover{color:var(--ink-2)}
        thing in a different shape: whether the market is trading, whether the
        feed is alive, and the clock it was last true at. -->
   <div class="status">
-   <span class="beat" id="beat"></span><span class="st-mkt" id="mkt">connecting</span>
+   <span class="beat" id="beat"></span><span class="st-mkt" id="mkt" role="status">connecting</span>
    <span class="st-sep"></span>
-   <span class="feedtag" id="feed">&mdash;</span>
+   <span class="feedtag" id="feed" role="status">&mdash;</span>
    <span class="st-clock" id="upd">&mdash;</span>
   </div>
   <div class="row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -6012,7 +6115,7 @@ button.mgroup:hover{color:var(--ink-2)}
   <div class="tiles" id="tiles"></div>
   <div class="contract" id="tcontract" style="display:none"></div>
   <div class="issued" id="tissued" style="display:none"></div>
-  <div class="livestat" id="tlivestat" style="display:none"></div>
+  <div class="livestat" id="tlivestat" role="status" style="display:none"></div>
   <div class="ftbox" id="ftbox" style="display:none"></div>
   <div class="overnight" id="tovernight" style="display:none"></div>
   <div class="sub" id="reason"></div>
@@ -6762,6 +6865,7 @@ button.mgroup:hover{color:var(--ink-2)}
 <script>
 const INDIA_CHARTS = true;
 let CUR=null, LAST=null;
+let stateLost=false, liveRevision=0;
 // One place that changes CUR, so anything that must react to the market you are
 // LOOKING AT (not just re-rendering the same one) has a single hook to use.
 function selectIndex(k){
@@ -6800,7 +6904,7 @@ function markets(s){
   const w=$("markets"); const order=s.order||[];
   if(w.children.length!==order.length) w.innerHTML="";
   order.forEach((k,i)=>{
-    const r=s.indices[k];
+    const r=s.indices?.[k];
     let col="var(--ink-3)", label="waiting", px="—", cls="flat";
     if(r){
       px = r.spot!=null ? num(r.spot,0) : "—";
@@ -6814,7 +6918,8 @@ function markets(s){
     let el=w.children[i];
     if(!el){ el=document.createElement("button"); el.className="mkt"; el.type="button";
              el.setAttribute("role","tab"); w.appendChild(el);
-             el.addEventListener("click",()=>{ selectIndex(k); }); }
+             el.addEventListener("click",()=>{ selectIndex(el.dataset.instrument); }); }
+    el.dataset.instrument = k;
     el.setAttribute("aria-selected", k===CUR?"true":"false");
     el.classList.toggle("bull", !!(r && r.bias==="BULLISH"));
     el.classList.toggle("bear", !!(r && r.bias==="BEARISH"));
@@ -6836,7 +6941,17 @@ function tile(l,v,d,cls){
     <div class="d">${esc(d||"")}</div></div>`;
 }
 
+function clearSignalChart(){
+  const ob = $("ocopen");
+  if(!ob) return;
+  ob.style.display = "none";
+  for(const key of ["k","strike","side","expiry"]) delete ob.dataset[key];
+}
+
 function blank(msg,detail){
+  clearSignalChart();
+  $("tskip").style.display="none";
+  delete $("tskip").dataset.instrument;
   { const sc = $("sigcard"); if(sc) sc.dataset.state = "blank"; }
   $("bias").textContent=msg; $("bias").style.color="var(--ink-3)";
   $("conftag").style.display="none"; $("exptag").style.display="none";
@@ -8549,7 +8664,7 @@ async function exnessLive(index, source, btn, enabledNow){
       headers: {"Content-Type": "application/x-www-form-urlencoded"}, body: new URLSearchParams(body)});
     const j = await r.json();
     if(!j.ok){ alert(j.message || "That could not be changed."); if(j.connect_url) location.href = j.connect_url; }
-    else if(LAST && j.live){ LAST.live = j.live; render(LAST); }
+    else if(LAST && j.live){ liveRevision++; LAST.live = j.live; render(LAST); }
     if(source === "ai" && typeof aiFetch === "function") aiFetch();
   }catch(e){ alert("Could not reach this tool's own server."); }
   finally{ if(btn) btn.disabled = false; }
@@ -8645,7 +8760,7 @@ async function setLive(index, on, ctl){
       body: new URLSearchParams({index, on: on ? "1" : "0"})});
     const j = await r.json();
     if(!j.ok) alert(j.message || "That could not be changed.");
-    else if(LAST){ LAST.live = j.live; render(LAST); }
+    else if(LAST && j.live){ liveRevision++; LAST.live = j.live; render(LAST); }
   }catch(e){
     alert("Could not reach this tool's own server.");
   }finally{
@@ -8698,7 +8813,7 @@ $("dashlive").onclick = async () => {
       body: new URLSearchParams({index: "ALL", on: on ? "1" : "0"})});
     const j = await r.json();
     if(!j.ok) alert(j.message || "That could not be changed.");
-    else if(LAST){ LAST.live = j.live; render(LAST); }
+    else if(LAST && j.live){ liveRevision++; LAST.live = j.live; render(LAST); }
     if(typeof aiFetch === "function") aiFetch();
   }catch(e){
     alert("Could not reach this tool's own server.");
@@ -8724,6 +8839,7 @@ $("dashclearall").onclick = () => {
 };
 
 $("tskip").onclick = () => {
+  if($("tskip").dataset.instrument !== CUR || !LAST?.indices?.[CUR]) return;
   if(!confirm(`Skip the cooldown on ${CUR}?\n\n`
             + "Only the waiting time is lifted, once. The ticket is still issued by "
             + "the rules on the next reading - confirmed direction, room to the "
@@ -8807,6 +8923,8 @@ function ticketBox(r, state){
   // missing room, a spread or the daily brake, which it could not lift anyway.
   const cooling = !open && !!wait && (wait.code === "reentry_cooldown" || wait.code === "ticket_gap");
   $("tskip").style.display = cooling ? "" : "none";
+  if(cooling) $("tskip").dataset.instrument = CUR;
+  else delete $("tskip").dataset.instrument;
 
   const c = $("tcontract");
   if(open){
@@ -9542,7 +9660,7 @@ function ocChart(){
 }
 
 function ocOpenFrom(el){
-  if(!el) return;
+  if(!el || (el === $("ocopen") && (el.style.display === "none" || el.dataset.k !== CUR))) return;
   ocOpen(el.dataset.k, el.dataset.strike, el.dataset.side, el.dataset.expiry || "");
 }
 
@@ -10426,6 +10544,13 @@ function render(s){
   // loaded yet used to bounce the tab back and — far worse — show one index's
   // signal under another index's name.
   if(!CUR || !(s.order||[]).includes(CUR)) CUR=(s.order||[])[0];
+  // Drop the old controls before any other renderer can return or throw.
+  const panel = $("kside");
+  if(panel && panel.dataset.instrument != null && (panel.dataset.instrument !== CUR || !s.indices?.[CUR])){
+    panel.innerHTML = "";
+    delete panel.dataset.instrument;
+    KSIDE_HTML = "";
+  }
   markets(s);
   if(typeof botWatchTick === "function") botWatchTick(s.bot_watch);
   greet(s);
@@ -10439,12 +10564,12 @@ function render(s){
   try{ gateTabs(); }catch(e){}
   try{ posGreeks(s); }catch(e){}
   try{ overnightWarn(s); }catch(e){}
-  $("beat").className = "beat" + (s.market_open && !s.stale && !cas ? " live" : "");
+  $("beat").className = "beat" + (!stateLost && s.market_open && !s.stale && !cas ? " live" : "");
   const sn = s.session_note;
-  $("mkt").textContent = s.stale ? "feed down"
+  $("mkt").textContent = stateLost ? "connection lost" : s.stale ? "feed down"
     : (cas ? "Closing auction" : (s.market_open ? "Market open"
        : sn ? (sn.kind === "special" ? "Special session" : "Closed · " + sn.short) : "Market closed"));
-  $("mkt").title = cas
+  $("mkt").title = stateLost ? "" : cas
     ? "From 15:15 every constituent is in NSE's closing auction, so the index "
       + "holds one value until the closing prices publish around 15:35. "
       + "Options trade until 15:40, so an open ticket is still tracked."
@@ -10471,9 +10596,6 @@ function render(s){
       }
     } else sw.style.display = "none";
   }
-  // The phone menu's own copy - the header's select is hidden entirely below 901px (no room for
-  // it there), so the slide-out menu carries its own independent dropdown, same options, same
-  // change handler, rather than pointing at a select the phone can never actually show.
   // The redesign's switch in the menu bar (16 Oct 2026, the user: "dont mix crypto and indian market"): the two
   // markets as one control you can always see, the one you are in lit - it posts to /market like the selects do.
   const ms = $("mseg");
@@ -10532,7 +10654,7 @@ function render(s){
     : (br.name === "Zerodha" ? "The connection to Zerodha is not returning data."
                              : "The crypto price feed is not returning data.");
 
-  const r=s.indices[CUR];
+  const r=s.indices?.[CUR];
   if(!r){ blank("No data yet for "+CUR,
       s.error ? "Last error — "+s.error.split("\n")[0]
               : "Still loading this index. Each is fetched in turn, so this can take a few seconds after startup."); return; }
@@ -10561,8 +10683,9 @@ function render(s){
       const tko = ((s.tickets||{})[CUR]||{}).ticket;
       const held = !!(tko && tko.open && !tko.cfd && tko.strike != null && tko.option_type);
       const has = held || ((bull || bear) && r.strike != null && !!r.option_type);
-      ob.style.display = has ? "" : "none";
-      if(has){
+      if(!has) clearSignalChart();
+      else {
+        ob.style.display = "";
         ob.dataset.k = CUR;
         ob.dataset.strike = String(held ? tko.strike : r.strike);
         ob.dataset.side = held ? tko.option_type : r.option_type;
@@ -10902,8 +11025,23 @@ let TICK_BUSY = false, PRICE_BUSY = false;
 async function tick(){
   if(TICK_BUSY) return;
   TICK_BUSY = true;
-  try{ LAST=await (await fetchWithin("/api/state", 15000)).json(); render(LAST); }
-  catch(e){ $("mkt").textContent="connection lost"; $("beat").className="beat"; }
+  const revision = liveRevision;
+  try{
+    const response = await fetchWithin("/api/state", 15000);
+    if(!response.ok) throw Error("State unavailable");
+    const next = await response.json();
+    if(!Array.isArray(next?.order) || !next.indices || typeof next.indices !== "object" || Array.isArray(next.indices))
+      throw Error("Invalid state");
+    // An overlapping poll may predate a confirmed setting change. Keep
+    // the POST snapshot until a poll started after its acknowledgement.
+    if(revision !== liveRevision) next.live = LAST.live;
+    LAST = next;
+    stateLost = false;
+    render(LAST);
+  }catch(e){
+    stateLost = true;
+    $("mkt").textContent="connection lost"; $("mkt").title=""; $("beat").className="beat";
+  }
   finally{ TICK_BUSY = false; }
 }
 
@@ -10918,6 +11056,14 @@ async function priceTick(){
   PRICE_BUSY = true;
   try{ await priceTickOnce(); }
   finally{ PRICE_BUSY = false; }
+}
+function sameTicket(cur, tk){
+  // Both endpoints publish full tickets. An incomplete tick cannot
+  // establish the lifecycle state or safely replace the held premium.
+  return !!cur?.trade_id && cur.trade_id === tk?.trade_id &&
+    typeof tk.open === "boolean" && !!tk.status &&
+    cur.index === tk.index && cur.strike === tk.strike &&
+    cur.option_type === tk.option_type && cur.expiry === tk.expiry;
 }
 async function priceTickOnce(){
   // Used to pause here while document.hidden - "a background tab is not
@@ -10934,9 +11080,17 @@ async function priceTickOnce(){
   // "Live" over prices that had stopped arriving the moment the server or the
   // network went away - the exact claim the tag exists to avoid making.
   const k = CUR || "";
-  try{ t = await (await fetchWithin("/api/tick?k=" + encodeURIComponent(k) + "&at="
-                                    + encodeURIComponent(READAT[k] || ""), 8000)).json(); }
+  const snapshot = LAST;
+  try{
+    const response = await fetchWithin("/api/tick?k=" + encodeURIComponent(k) + "&at="
+                                       + encodeURIComponent(READAT[k] || ""), 8000);
+    if(!response.ok) throw Error("Tick unavailable");
+    t = await response.json();
+    if(!t || typeof t !== "object" || Array.isArray(t)) throw Error("Invalid tick");
+  }
   catch(e){ CH.spot = null; feedTag(false, null); return; }
+  // A state replacement also invalidates unkeyed contract prices.
+  if(snapshot !== LAST) return;
   LIVE = t;
   if(!LAST || !LAST.indices) return;
 
@@ -10968,14 +11122,16 @@ async function priceTickOnce(){
     if(r && px != null && r.ltp !== px){ r.ltp = px; changed = true; }
   }
   for(const [k, px] of Object.entries(t.premium||{})){
+    if(!sameTicket(LAST.tickets?.[k]?.ticket, t.tickets?.[k])) continue;
     const r = LAST.indices[k];
     if(r && px != null && r.ltp !== px){ r.ltp = px; changed = true; }
   }
   for(const [k, tk] of Object.entries(t.tickets||{})){
     if(!tk || !LAST.tickets || !LAST.tickets[k]) continue;
     const cur = LAST.tickets[k].ticket;
-    if(cur){
-      if(cur.now !== tk.now || cur.pnl !== tk.pnl){ changed = true; }
+    if(sameTicket(cur, tk)){
+      if(cur.now !== tk.now || cur.pnl !== tk.pnl || cur.open !== tk.open || cur.status !== tk.status
+         || cur.sl_hit !== tk.sl_hit || JSON.stringify(cur.hit) !== JSON.stringify(tk.hit)) changed = true;
       cur.now = tk.now; cur.pnl = tk.pnl;
       cur.hit = tk.hit; cur.hit_time = tk.hit_time;
       cur.sl_hit = tk.sl_hit; cur.sl_hit_time = tk.sl_hit_time;
@@ -11014,7 +11170,7 @@ async function priceTickOnce(){
   // have closed and the day's totals moved with it, and only the full state
   // knows that.
   const tk = (t.tickets||{})[CUR];
-  if(tk){
+  if(sameTicket(LAST.tickets?.[CUR]?.ticket, tk)){
     const sig = JSON.stringify([tk.hit, tk.sl_hit, tk.open]);
     if(LASTHIT !== null && sig !== LASTHIT) tick();
     LASTHIT = sig;
@@ -11838,13 +11994,23 @@ document.addEventListener("visibilitychange",stockLoad);
 @@END@@
 // The phone menu. A drawer rather than a strip of pills, closed by picking a
 // section, tapping outside it, or Escape.
+const drawerWidth = matchMedia("(max-width:900px)");
+let drawerTrigger;
 function navOpen(){
+  if(!drawerWidth.matches || document.body.classList.contains("navopen")) return;
+  drawerTrigger = document.activeElement;
+  $("main").inert = $("botnav").inert = true;
   document.body.classList.add("navopen");
+  $("navclose").focus({preventScroll:true});
+  $("side").scrollTop = 0;
   ["navbtn", "bnmore"].forEach(id => { const b = $(id); if(b) b.setAttribute("aria-expanded", "true"); });
 }
 function navClose(){
   if(!document.body.classList.contains("navopen")) return;
   document.body.classList.remove("navopen");
+  $("main").inert = $("botnav").inert = false;
+  if(drawerWidth.matches) (drawerTrigger?.closest("#navbtn,#bnmore") || $("navbtn")).focus();
+  else $("tabs").querySelector(".tab.on")?.focus();
   ["navbtn", "bnmore"].forEach(id => { const b = $(id); if(b) b.setAttribute("aria-expanded", "false"); });
 }
 
@@ -11854,12 +12020,7 @@ function navClose(){
 const GKEY = "nbs.navgroups.v1", GDEF = {market: true, analysis: false, research: false};
 let NAVG = {};
 try{ NAVG = JSON.parse(localStorage.getItem(GKEY) || "{}"); }catch(e){}
-// On a wide screen the menu is a bar across the top and a group is a dropdown: it opens
-// when it is clicked, never because the page you are on lives in it, and it does not touch the saved folds.
-const KITE_NAV = matchMedia("(min-width:901px)").matches;
-// a very wide screen shows the chart beside the signal (CSS does it; the chart is told it has room)
-function navGroup(el, open, byUser){
-  if(KITE_NAV && open && !byUser) open = false;
+function navGroup(el, open){
   el.dataset.open = open ? "true" : "false";
   const b = el.querySelector(".mtoggle");
   if(b) b.setAttribute("aria-expanded", open ? "true" : "false");
@@ -11869,8 +12030,7 @@ document.querySelectorAll(".mgrp").forEach(g => {
   navGroup(g, k in NAVG ? !!NAVG[k] : GDEF[k] !== false);
   g.querySelector(".mtoggle").addEventListener("click", () => {
     const open = g.dataset.open !== "true";
-    navGroup(g, open, true);
-    if(KITE_NAV) return;
+    navGroup(g, open);
     NAVG[k] = open;
     try{ localStorage.setItem(GKEY, JSON.stringify(NAVG)); }catch(e){}
   });
@@ -11882,6 +12042,10 @@ function showTab(name, push){
   document.querySelectorAll(".pane").forEach(p => p.classList.toggle("on", p.dataset.pane === name));
   document.querySelectorAll(".tab").forEach(b => {
     b.classList.toggle("on", b.dataset.tab === name);
+    if(b.closest("#botnav")){
+      if(b.dataset.tab === name) b.setAttribute("aria-current","page");
+      else b.removeAttribute("aria-current");
+    }
     // 11. a screen reader hears which section is selected, not just sees it
     if(b.getAttribute("role") === "tab") b.setAttribute("aria-selected", b.dataset.tab === name ? "true" : "false");
   });
@@ -11939,37 +12103,41 @@ function showTab(name, push){
   if(name === "xray") xrayAll(LAST);
   gateTabs();
 }
-document.querySelectorAll(".tab").forEach(b =>
+document.querySelectorAll(".tab[data-tab]").forEach(b =>
   b.addEventListener("click", () => showTab(b.dataset.tab)));
-// The Zerodha look's bar across the top (wide screens). Kite has six pages along its top; this has twenty-odd,
-// so the ones used least go under a "More" dropdown with the theme switch and sign-out, and the Market, Analysis
-// and Research groups are dropdowns of their own. The same buttons are moved, not copied, so every page is
-// still reached the same way. Only one dropdown is open at a time; a click elsewhere or Escape closes it.
-if(KITE_NAV){
-  const bar = $("tabs");
-  const more = document.createElement("div");
-  more.className = "mgrp"; more.dataset.grp = "more"; more.dataset.open = "false";
-  more.innerHTML = '<button class="mgroup mtoggle" type="button" aria-expanded="false">More<span class="chev">'
-    + '<svg class="ico" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" '
-    + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></button>'
-    + '<div class="mgrp-items"></div>';
-  const items = more.querySelector(".mgrp-items");
-  (INDIA_CHARTS ? ["tradingview"] : ["tradingview", "watchlist", "marketbot"]).forEach(t => {
-    const b = bar.querySelector('.tab[data-tab="' + t + '"]'); if(b) items.appendChild(b); });
-  bar.querySelectorAll("a.tab").forEach(a => items.appendChild(a));
-  { const adm = bar.querySelector('.tab[data-tab="admin"]'); if(adm) items.appendChild(adm); }
-  { const sw = $("looksw"), foot = document.querySelector(".sidefoot");
-    if(sw) items.appendChild(sw); if(foot) items.appendChild(foot); }
-  bar.appendChild(more);
-  more.querySelector(".mtoggle").addEventListener("click", () => navGroup(more, more.dataset.open !== "true", true));
-  const closeAll = except => bar.querySelectorAll(".mgrp").forEach(g => { if(g !== except) navGroup(g, false); });
-  bar.addEventListener("click", e => { const t = e.target.closest(".mtoggle"); closeAll(t ? t.closest(".mgrp") : null); });
-  document.addEventListener("click", e => { if(!e.target.closest("#tabs")) closeAll(null); });
-  addEventListener("keydown", e => { if(e.key === "Escape") closeAll(null); });
-  { const home = bar.querySelector('.tab[data-tab="home"]');
-    const n = home && [...home.childNodes].find(x => x.nodeType === 3 && x.textContent.trim());
-    if(n){ n.textContent = "Dashboard"; TAB_LABEL.home = "Dashboard"; } }
+// Keep the desktop dashboard label while sharing one menu across breakpoints.
+const dashboardLabel = [...$("tabs").querySelector('[data-tab="home"]').childNodes]
+  .find(n => n.nodeType === 3 && n.textContent.trim());
+function syncNavigation(){
+  if(!drawerWidth.matches) navClose();
+  TAB_LABEL.home = drawerWidth.matches ? "Home" : "Dashboard";
+  if(dashboardLabel) dashboardLabel.textContent = TAB_LABEL.home;
+  if(TAB === "home") $("navtitle").textContent = TAB_LABEL.home;
 }
+drawerWidth.addEventListener("change", syncNavigation);
+syncNavigation();
+$("navclose").addEventListener("click", navClose);
+// Arrow keys move focus only. Enter or Space activates the focused section.
+$("tabs").addEventListener("keydown", e => {
+  if(!["ArrowDown","ArrowUp","Home","End"].includes(e.key) || e.altKey || e.metaKey || e.ctrlKey) return;
+  const items = [...$("tabs").querySelectorAll(".tab,.mtoggle")].filter(b => b.getClientRects().length);
+  const i = items.indexOf(e.target);
+  if(i < 0) return;
+  e.preventDefault();
+  const next = e.key === "Home" ? 0 : e.key === "End" ? items.length-1
+    : (i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+  items[next].focus();
+});
+$("side").addEventListener("keydown", e => {
+  if(e.key !== "Tab" || !document.body.classList.contains("navopen")) return;
+  const stops = [...$("side").querySelectorAll("a[href],button:enabled,select:enabled")]
+    .filter(el => el.getClientRects().length);
+  const first = stops[0], last = stops[stops.length - 1];
+  if(e.shiftKey ? e.target === first : e.target === last){
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+  }
+});
 $("navbtn").addEventListener("click", navOpen);
 $("bnmore").addEventListener("click", () =>
   document.body.classList.contains("navopen") ? navClose() : navOpen());
@@ -12004,7 +12172,7 @@ addEventListener("hashchange", () => showTab(location.hash.slice(1), false));
 // way into every section. Every number here is one the page already has -
 // the strip's own levels and the session the record is kept in.
 // ============================================================ the Zerodha look's own panels
-// Under the watchlist: whether the market is open, the live-orders switch, the open trade with its live result,
+// Under the watchlist: the live-orders switch, the open trade with its live result,
 // today, and the funds. The strip that sat under the top bar lives here now. Only drawn in the Zerodha look;
 // rewritten only when it changes, so it never steals a click or a hover.
 let KSIDE_HTML = "", KDASH_HTML = "";
@@ -12054,9 +12222,8 @@ function kiteSide(s){
   const tk = (((s.tickets || {})[CUR]) || {}).ticket;
   const open = !!(tk && (tk.status === "OPEN" || tk.open));
   const ses = s.session || {}, br = s.broker || {};
-  let h = `<div class="kstat"><span class="${esc(($("beat") && $("beat").className) || "beat")}"></span>`
-    + `<b>${esc(($("mkt") && $("mkt").textContent) || "")}</b><span>${esc(($("feed") && $("feed").textContent) || "")}</span>`
-    + `<span>${esc(($("upd") && $("upd").textContent) || "")}</span></div>`;
+  // The header owns status, including updates between state renders.
+  let h = "";
   const tl = $("tlive");
   if(tl && tl.style.display !== "none"){
     const on = tl.getAttribute("aria-pressed") === "true";
@@ -12105,11 +12272,13 @@ function kiteSide(s){
     f = `<div class="kmuted">${esc(br.name)} is not connected.</div><a class="klink" href="${esc(br.connect_url || "/connect")}">Connect ${esc(br.name)}</a>`;
   if(s.market_label) f += `<div><button class="klink" type="button" data-kact="switchmarket">Switch market</button></div>`;
   if(f) h += box("Funds", f, "kb-funds");
+  el.dataset.instrument = CUR;
   if(h !== KSIDE_HTML){ KSIDE_HTML = h; el.innerHTML = h; }
   if(!el.dataset.wired){
     el.dataset.wired = "1";
     el.addEventListener("click", e => {
       const b = e.target.closest("[data-kact]"); if(!b) return;
+      if(!el.contains(b) || el.dataset.instrument !== CUR || !LAST?.indices?.[CUR]) return;
       if(b.dataset.kact === "switchmarket"){ switchMarketShortcut(); return; }
       const t = b.dataset.kact === "live" ? $("tlive") : $("tclear");
       if(t) t.click();
@@ -15157,11 +15326,7 @@ function setScheme(v){ try{ localStorage.setItem("nbs.scheme.v1", v); }catch(e){
     b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
     b.addEventListener("click", () => { if(b.dataset.scheme !== SCHEME) setScheme(b.dataset.scheme); });
   }); }
-// On a phone the header has no room for the broker chip, so the menu carries a copy: it follows
-// the header's own chip (text, link, hidden) whenever that changes. The market switch used to be
-// mirrored the same way, back when it was a link like this one - now it is a dropdown in the
-// header itself (asked for by the user, 28 Sep 2026), so its own menu copy is driven straight
-// from state instead, in paint() below, rather than mirrored from a differently-shaped element.
+// Mirror the header broker chip in the drawer. Its market select is rendered from state.
 [["kite", "sidekite"]].forEach(([a, b]) => {
   const src = document.getElementById(a), dst = document.getElementById(b);
   if(!src || !dst) return;
@@ -15189,15 +15354,13 @@ function switchMarketOn(sel){
     const b = e.target.closest("[data-mseg]");
     if(b && b.getAttribute("aria-pressed") !== "true") switchMarketOn({value: b.dataset.mseg});
   }); }
-// The redesign: on a wide screen the watchlist leaves the left column for a row of tiles under the menu, as in the
-// preview the user approved; the left column keeps the open trade, today and the funds. The same element moves -
-// every tile, its click and its live price are the watchlist's own. A phone already shows it as a row.
-if(typeof matchMedia === "function" && matchMedia("(min-width:901px)").matches){
+// Keep the same instrument buttons on resize. The rail stacks naturally on mobile.
+{
   const mk = document.getElementById("markets"), kc = document.getElementById("kcol");
   if(mk && kc && kc.parentNode){
     const rail = document.createElement("div");
     rail.className = "mrail"; rail.id = "mrail";
-    kc.parentNode.insertBefore(rail, kc.parentNode.firstElementChild);
+    kc.before(rail);
     rail.appendChild(mk);
   }
 }

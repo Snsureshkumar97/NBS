@@ -1,16 +1,5 @@
 #!/usr/bin/env python3
-"""The Zerodha look (data-look="kite"), asked for on 24 Sep 2026:
-"a Zerodha kind of theme ... a switch that can change the theme ... I don't want animation
-effects, pure kind of Zerodha".
-
-Source checks, the contrast arithmetic on the real token values, and the page's own
-switch code run in node. The rendered look was checked in Chrome (390px, 1280px, both
-markets, every tab) with a script that lists every element whose text falls under the
-contrast bar or whose background is still one of the dark look's: nothing was left over.
-Because that was done by looking, this test keeps it from quietly coming undone: every
-rule in the stylesheet that paints a dark surface or a light-on-dark colour must have a
-Zerodha-look override.
-"""
+"""Workspace source, colour contrast and offline Node checks with fake DOM elements."""
 import os
 import re
 import shutil
@@ -28,6 +17,8 @@ def check(name, cond, extra=""):
 
 def lum(h):
     h = h.lstrip("#")
+    if len(h) == 3:
+        h = "".join(c * 2 for c in h)
     ch = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
     f = lambda c: c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
     return 0.2126 * f(ch[0]) + 0.7152 * f(ch[1]) + 0.0722 * f(ch[2])
@@ -41,11 +32,29 @@ def contrast(a, b):
 CSS = SRC[:SRC.index("</style>\n<script>\n// There is one look, Zerodha's, in three schemes")]
 block = re.search(r':root\[data-look="kite"\]\{(.*?)\}', CSS, re.S)
 dblock = re.search(r':root\[data-look="kite"\]\[data-scheme="dark"\]\{(.*?)\}', CSS, re.S)
-hexes = lambda blk: dict(re.findall(r"--([\w-]+):(#[0-9a-fA-F]{6})", blk.group(1))) if blk else {}
-tok, dtok = hexes(block), hexes(dblock)
 KITE = CSS[CSS.index("THE ZERODHA LOOK"):]
+WORK = KITE[KITE.index("/* Workspace surfaces"):]
+desktop = WORK.split("@media(min-width:901px){")[1]
+wide, narrower = desktop.split("@media(min-width:901px) and (max-width:1379px){")
+medium, mobile = narrower.split("@media(max-width:900px){")
+mobile = mobile.split("/* Panel titles")[0]
 
-print("0. THERE IS ONE LOOK, IN TWO SCHEMES (25 Sep 2026: 'remove other theme, just add this zerodha as white and dark')")
+
+def properties(selector):
+    # Combine repeated blocks for this exact selector in source order.
+    declarations = re.findall(re.escape(selector) + r"\s*\{([^{}]*)\}", KITE)
+    return dict(re.findall(r"--([\w-]+):\s*([^;\n}]+)", ";".join(declarations)))
+
+
+root = ':root[data-look="kite"]'
+dark_root = root + '[data-scheme="dark"]'
+base = properties(root)
+night = properties(dark_root)
+tok = {**base, **properties(root + '[data-scheme="light"]')}
+dtok = {**base, **night, **properties(dark_root + ':not([data-skin])')}
+terminal = {**base, **night, **properties(dark_root + '[data-skin="terminal"]')}
+
+print("0. ONE LOOK WITH LIGHT, DARK AND TERMINAL CHOICES")
 check("the dark and glass looks, their CSS, the 3D scene, its canvas and the card tilt are gone",
       all(w not in SRC for w in ('data-look="terminal"', 'data-look="glass"', "bg3d", "SCENE_BIAS", "card tilt", "THE TERMINAL LOOK", "THE 3D LAYER",
                                   "@keyframes mount", "@keyframes fadeUp")))
@@ -54,21 +63,21 @@ check("no signal-coloured bar runs down the signal card or a watchlist row (the 
 check("the signal is still said in colour: the verdict and the index's name",
       ".mkt.bull .nm{color:var(--up)}" in KITE and ".mkt.bear .nm{color:var(--down)}" in KITE)
 
-print("1. IT IS KITE'S PALETTE, WHITE AND DARK")
-check("the white scheme: a white page with Kite's light greys, and it says it is a light scheme",
-      bool(tok) and "color-scheme:light" in block.group(1) and tok["bg"] == "#ffffff" and tok["surface"] == "#ffffff" and tok["raised"] == "#f9f9f9")
-check("Kite's blue for links and actions, its orange for the mark, its red for a loss",
-      tok["accent"] == "#387ed1" and tok["brand"] == "#ff5722" and tok["down"] == "#df514c", (tok["accent"], tok["brand"], tok["down"]))
-check("the dark scheme: a near-black page, Kite's own blue, orange and green, and it says it is a dark scheme",
-      bool(dtok) and "color-scheme:dark" in dblock.group(1) and dtok["bg"] == "#1a1a1a" and dtok["accent"] == "#4184f3"
-      and dtok["brand"] == "#ff5722" and dtok["up"] == "#4caf50")
+print("1. WORKSPACE PALETTES")
+for label, palette, expected in (
+        ("light", tok, ("#eff3f7", "#fff", "#f4f7fa", "#1258ac", "#0a7d53", "#c93535")),
+        ("dark", dtok, ("#091320", "#111f30", "#192b40", "#85bdff", "#2fd39a", "#ff6b6b")),
+        ("terminal", terminal, ("#07090d", "#0d1118", "#11161f", "#7b7bff", "#19e58c", "#ff4d67"))):
+    actual = tuple(palette[k] for k in ("bg", "surface", "raised", "accent", "up", "down"))
+    check(f"{label} surfaces, actions and direction colours", actual == expected and palette["brand"] == palette["accent"], actual)
+check("native widgets follow the scheme", "color-scheme:light" in block.group(1) and "color-scheme:dark" in dblock.group(1))
 names = lambda blk: set(re.findall(r"--([\w-]+)\s*:", blk.group(1))) if blk else set()
 check("the two schemes define the same tokens (a colour - or a scrim - is never left as the other scheme's)",
       names(dblock) >= names(block) - {"r", "r-sm", "glow-up", "glow-down", "glow-warn"}, sorted(names(block) - names(dblock)))
-check("3px corners, as Kite has", "--r:3px" in block.group(1) and "--r-sm:3px" in block.group(1))
+check("workspace control, tile and panel radii", [base[k] for k in ("r-sm", "r", "r-lg")] == ["7px", "10px", "14px"])
 
-print("2. EVERY GREY AND EVERY SIGNAL COLOUR READS ON THE SURFACE IT SITS ON - IN BOTH SCHEMES")
-for name, t in (("white", tok), ("dark", dtok)):
+print("2. EVERY GREY AND EVERY SIGNAL COLOUR READS ON THE SURFACE IT SITS ON - IN ALL SCHEMES")
+for name, t in (("white", tok), ("dark", dtok), ("terminal", terminal)):
     for ink in ("ink", "ink-2", "ink-3"):
         for sname in ("bg", "surface", "raised"):
             r = contrast(t[ink], t[sname])
@@ -91,11 +100,11 @@ for name, t in (("white", tok), ("dark", dtok)):
 r = contrast("#ffffff", "#c62828")
 check("the live-orders-on red carries white type at 4.5:1", r >= 4.5, f"{r:.2f}:1")
 
-print("3. NOTHING MOVES, BLURS, GLOWS OR CASTS A SHADOW")
+print("3. GLOBAL MOTION AND EFFECT DEFAULTS")
 glob = re.search(r':root\[data-look="kite"\] \*,:root\[data-look="kite"\] \*::before,:root\[data-look="kite"\] \*::after\{(.*?)\}', CSS, re.S)
 body = glob.group(1) if glob else ""
 for prop in ("animation:none", "transition:none", "text-shadow:none", "box-shadow:none", "backdrop-filter:none", "scroll-behavior:auto"):
-    check(f"every element, whatever the rule below it says: {prop} !important",
+    check(f"global reset: {prop} !important",
           re.search(r"(?<![-\w])" + re.escape(prop) + r" !important", body) is not None)
 check("the page has no perspective", ':root[data-look="kite"] .wrap{perspective:none}' in CSS)
 check("no tilt, no sway on the signal card", ".herocard{transform:none !important}" in KITE)
@@ -136,10 +145,20 @@ def colours(v):
     return out
 
 
+# Only the permanent dark navigation has its own fixed palette.
+nav_colours = {
+    ":root[data-look] #side": {"background": "#102338", "color": "#f5faff"},
+    "#side .mtoggle:hover,#side .tab:hover": {"background": "#203951", "color": "white"},
+    "#side .tab.on i": {"color": "#a6d7ff"},
+    "#side .tab.on": {"color": "white", "background": "#25476c", "border-color": "#365d85",
+                     "box-shadow": "inset 3px 0 #89c8ff!important"},
+    "#navclose": {"color": "white"},
+    "#side select": {"background": "#19334d", "color": "white"},
+}
 dark, light = set(), set()
 for sel, decl in rules:
     sel = " ".join(sel.split())
-    if "data-look" in sel:
+    if "data-look" in sel or sel in nav_colours:
         continue
     for m in re.finditer(r"background(?:-color|-image)?\s*:\s*([^;]+)", decl):
         v = m.group(1)
@@ -176,10 +195,23 @@ check("every base rule that paints a dark surface or a pale-on-dark colour is na
 check("the two notices are pale tints with dark type in white and tinted dark with light type in dark - all tokens, none a literal",
       ".notice.risk{background:var(--note-bg);border:1px solid var(--note-bd);color:var(--note-ink);padding:7px 14px;font-size:13px}" in KITE
       and ".notice.stale{background:var(--warn-bg);border:1px solid var(--warn-bd);color:var(--ink-2)}" in KITE)
-# a line of nothing but custom properties is a scheme's token block (the redesign of 16 Oct 2026 adds two), not a rule painting a literal
-check("no rule of the look paints a colour literal except white type on a coloured button and the live-orders red",
-      not [l for l in re.findall(r"[^\n]*#[0-9a-fA-F]{3,6}\b[^\n]*", re.sub(r"/\*.*?\*/", "", KITE.split(":root[data-look=\"kite\"] *,")[1], flags=re.S))
-           if not re.search(r"color:#fff|#c62828", l) and not re.fullmatch(r"\s*(--[\w-]+:[^;]+;\s*)+", l)], [l.strip()[:80] for l in re.findall(r"[^\n]*#[0-9a-fA-F]{3,6}\b[^\n]*", KITE.split(":root[data-look=\"kite\"] *,")[1]) if not re.search(r"color:#fff|#c62828", l) and not re.fullmatch(r"\s*(--[\w-]+:[^;]+;\s*)+", l)][:4])
+fixed = {**nav_colours, root + " .xpick": {"background": "rgba(0,0,0,.4)"},
+         root + " .botnav": {"box-shadow": "0 -12px 30px -20px rgba(0,0,0,.5) !important"}}
+literals = {}
+for selector, decl in re.findall(r"([^{}@]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", KITE, flags=re.S)):
+    for prop, value in re.findall(r"([\w-]+):\s*([^;]+)", decl):
+        if prop.startswith("--") or not re.search(r"#[\da-f]{3,8}\b|\bwhite\b|rgba?\(", value, re.I):
+            continue
+        if (prop == "color" and value == "#fff") or value == "#c62828":
+            continue
+        literals.setdefault(selector.strip(), {})[prop] = value
+check("fixed colours confined to navigation, white button labels and live red", literals == fixed,
+      {k:v for k,v in literals.items() if fixed.get(k) != v})
+side = properties(":root[data-look] #side")
+for ink in ("ink", "ink-2", "ink-3", "accent"):
+    check(f"sidebar {ink} clears 4.5:1", min(contrast(side[ink], bg) for bg in ("#102338", side["surface"], side["raised"])) >= 4.5)
+for bg in ("#203951", "#25476c", "#19334d", side["raised"], side["accent-strong"]):
+    check(f"white navigation labels on {bg} clear 4.5:1", contrast("#fff", bg) >= 4.5)
 check("the survey found the rules it should (so the test is not passing on an empty list)", len(dark) >= 15 and len(light) >= 6, (len(dark), len(light)))
 
 print("5. THE SWITCH: WHITE, DARK AND TERMINAL (27 Oct 2026)")
@@ -197,7 +229,7 @@ else:
     h1 = SRC.index("</script></head><body>", h0)
     head_js = SRC[SRC.index("(function(){", h0):h1]
     s0 = SRC.index("const SCHEMES = {light:")
-    s1 = SRC.index("// On a phone the header has no room for the broker chip")
+    s1 = SRC.index('[["kite", "sidekite"]]', s0)
     sw_js = SRC[s0:s1]
     import json
     prog = r"""
@@ -264,154 +296,149 @@ console.log("ok:switch");
           "and the page, the browser's widgets and the TradingView tab all told", "ok:head" in r.stdout, out[-600:])
     check("the switch code, run for real: swapping, choosing, staying put, no needless reload", "ok:switch" in r.stdout and r.returncode == 0, out[-600:])
 
-print("6. THE LAYOUT OF KITE ITSELF (25 Sep 2026: 'it should be like this' - the user's screenshot of Kite's dashboard)")
-check("sections are flat and run on, separated by thin rules, not drawn as boxes",
-      ':root[data-look="kite"] :is(.card,.session){background:transparent;border:0;border-bottom:1px solid var(--bd-soft);' in KITE
-      and ':root[data-look="kite"] .herocard{background:transparent;border:0;border-bottom:1px solid var(--bd-soft)' in KITE)
-# a :is() takes its most specific member, and .notice.stale once inflated the general rule so the flat rules below it silently lost:
-general = re.search(r':root\[data-look="kite"\] :is\(([^)]*)\)\{\s*background:var\(--surface\);border:1px solid var\(--bd\)', KITE)
-check("...the general rule names only single-class selectors", bool(general) and "notice" not in general.group(1) and
-      all(part.count(".") == 1 for part in general.group(1).split(",")), general.group(1) if general else None)
-check("type is set light, as Kite sets it", ":is(h1,h2,h3,.htitle,.welcome h1,.hero .v,.herocard #bias,.mkt .px,.tile .v){font-weight:400;letter-spacing:0}" in KITE)
-check("on a wide screen the menu is a bar across the top: fixed, full width, 52px, white",
-      "@media (min-width:901px){" in KITE and ":root[data-look=\"kite\"] .side{top:0;left:0;right:0;bottom:auto;width:auto;height:52px;flex-direction:row;" in KITE
-      and ".main{margin-left:0;padding-top:52px}" in KITE and "header{top:52px}" in KITE)
-check("its links are plain text, the current page in Kite's orange with an underline",
-      ".menu .tab.on{background:transparent;border-color:transparent;color:var(--brand);" in KITE and "border-bottom-color:var(--brand)}" in KITE)
-check("a group's pages drop down under its name; the group holding the current page is marked",
-      ".mgrp-items{position:absolute;top:52px;right:0;min-width:230px;" in KITE and ".mgrp:has(.tab.on) > .mtoggle{color:var(--brand)" in KITE)
-check("on a laptop width the wordmark goes and the padding closes up so the bar still fits (it ran off the screen at 901px)",
-      "@media (max-width:1180px){" in KITE and ".sbrand > div{display:none}" in KITE)
-check("the indices are a watchlist down the left, sticky, with the page beside it",
-      "grid-template-columns:360px minmax(0,1fr)" in KITE and ".wrap > .kcol{display:block;grid-column:1;grid-row:1 / span 6;align-self:stretch;margin-top:16px}" in KITE
-      and ".kcol > .kstick{display:flex;flex-direction:column;gap:16px;\n    position:sticky;top:64px;max-height:calc(100vh - 80px);overflow-y:auto}" in KITE and '#markets::before{content:"Watchlist"' in KITE)
-check("each index is a row: name and price on one line, expiry and signal state under; a signal colours the name and the edge",
-      'grid-template-areas:"nm px" "ex st"' in KITE and ".mkt.bull .nm{color:var(--up)}" in KITE and ".mkt.bear .nm{color:var(--down)}" in KITE)
-check("the strip under the bar carries plain text, not boxed chips", ".hd .status{background:transparent;border:0;padding:0}" in KITE)
+
+print("6. SHARED WORKSPACE NAVIGATION")
+sidebar = SRC[SRC.index('<aside class="side"'):SRC.index('</aside>', SRC.index('<aside class="side"'))]
+check("fixed sidebar and matching desktop offset, hidden drawer until opened on mobile",
+      ".side{position:fixed;left:0;top:0;bottom:0;width:236px" in CSS and ".main{margin-left:236px" in CSS
+      and "transform:translateX(-104%);visibility:hidden" in CSS and "body.navopen .side{transform:none;visibility:visible" in CSS
+      and ".main{margin-left:0;width:100%" in CSS and "KITE_NAV" not in SRC)
+check("vertical tablist, visible focus, labelled close button and touch targets",
+      'role="tablist" aria-orientation="vertical"' in sidebar and 'aria-label="Close menu"' in sidebar
+      and ":focus-visible{outline:3px solid var(--accent)" in WORK and "#navclose{display:block" in mobile
+      and "#side .tab,#side button{min-height:44px}" in mobile)
+check("primary pages and collapsible groups in the shared menu",
+      re.findall(r'data-tab="(\w+)" role="tab"', sidebar.split('data-grp=')[0]) ==
+      ["home", "positions", "tradeset", "signal", "chart", "tradingview", "chain"]
+      and re.findall(r'data-grp="(\w+)"', sidebar) == ["tools", "market", "analysis", "research"]
+      and '.mgrp[data-open="false"] .mgrp-items{display:none}' in CSS)
+check("account links, hidden Admin, theme and sign-out remain in the sidebar",
+      all(x in sidebar for x in ('href="/connect"', 'href="/how-it-works"', 'data-tab="admin" role="tab" type="button" hidden',
+                                 'id="looksw"', 'class="sidefoot"', 'href="/logout"', 'aria-label="Sign out"')))
 
 if NODE:
-    k0 = SRC.index("// On a wide screen the menu is a bar across the top and a group is a dropdown:")
-    k1 = SRC.index("document.querySelectorAll(\".mgrp\").forEach(g => {", k0)
-    n0 = SRC.index("// The Zerodha look's bar across the top (wide screens).")
-    n1 = SRC.index('$("navbtn").addEventListener("click", navOpen);', n0)
+    # Run the selection portion only, stopping before history and page loaders.
+    nav = SRC[SRC.index("const drawerWidth ="):SRC.index('  if(push !== false && location.hash', SRC.index("const drawerWidth ="))] + "}\n"
+    start = SRC.index('document.querySelectorAll(".tab[data-tab]").forEach(b =>', SRC.index("function showTab(name, push)"))
+    nav += SRC[start:SRC.index('addEventListener("hashchange"', start)]
     prog = r"""
-const assert = require("assert");
+const assert = require("node:assert/strict");
 class El {
-  constructor(tag, cls, data){ this.tag = tag; this.cls = (cls || "").split(" ").filter(Boolean); this.dataset = Object.assign({}, data || {});
-    this.children = []; this.parent = null; this.L = {}; this.attrs = {}; this.childNodes = []; }
-  get className(){ return this.cls.join(" "); }
-  set innerHTML(html){                     // only the markup the bar builds for its More group
-    this.children = [];
-    const toggle = new El("button", "mgroup mtoggle"); const items = new El("div", "mgrp-items");
-    toggle.parent = items.parent = this; this.children.push(toggle, items);
-  }
-  appendChild(el){ if(el.parent) el.parent.children = el.parent.children.filter(c => c !== el); el.parent = this; this.children.push(el); return el; }
-  has(sel){
-    if(sel === "a.tab") return this.tag === "a" && this.cls.includes("tab");
-    const m = /^\.tab\[data-tab="(\w+)"\]$/.exec(sel); if(m) return this.cls.includes("tab") && this.dataset.tab === m[1];
-    if(sel[0] === ".") return this.cls.includes(sel.slice(1));
-    if(sel === "#tabs") return this.id === "tabs";
-    return false;
-  }
-  all(sel){ let out = []; for(const c of this.children){ if(c.has(sel)) out.push(c); out = out.concat(c.all(sel)); } return out; }
-  querySelector(sel){ return this.all(sel)[0] || null; }
-  querySelectorAll(sel){ return this.all(sel); }
-  closest(sel){ for(let e = this; e; e = e.parent) if(e.has(sel)) return e; return null; }
-  setAttribute(k, v){ this.attrs[k] = v; }
-  addEventListener(ev, f){ (this.L[ev] = this.L[ev] || []).push(f); }
-  fire(ev, target){ (this.L[ev] || []).forEach(f => f({target: target || this, key: ev})); }
+  constructor(dataset={}){ this.dataset=dataset; this.events={}; this.attrs={}; this.classList={toggle:(k,v)=>this[k]=v}; }
+  addEventListener(k,f){ this.events[k]=f; }
+  fire(k,e={}){ this.events[k](e); }
+  focus(){ document.activeElement=this; }
+  closest(q){ return q==="#navbtn,#bnmore" ? this : null; }
+  getClientRects(){ return this.hidden || this.group?.dataset.open === "false" ? [] : [1]; }
+  setAttribute(k,v){ this.attrs[k]=v; }
+  getAttribute(k){ return this.attrs[k]; }
+  removeAttribute(k){ delete this.attrs[k]; }
 }
-const tab = (t, txt) => { const b = new El("button", "tab", {tab: t}); b.childNodes = [{nodeType: 1, textContent: ""}, {nodeType: 3, textContent: txt}]; return b; };
-const bar = new El("nav", "menu"); bar.id = "tabs";
-const home = tab("home", "Home"); bar.appendChild(home);
-["positions", "tradeset", "signal", "chart", "tradingview", "chain"].forEach(t => bar.appendChild(tab(t, t)));
-const groups = {};
-["tools", "market", "analysis", "research"].forEach(g => { const grp = new El("div", "mgrp", {grp: g, open: "false"}); const tg = new El("button", "mgroup mtoggle"); const it = new El("div", "mgrp-items");
-  grp.appendChild(tg); grp.appendChild(it); if(g === "tools") ["watchlist","journal","marketbot","aidesk"].forEach(t => it.appendChild(tab(t,t))); else it.appendChild(tab(g + "1", g + " page")); bar.appendChild(grp); groups[g] = grp; });
-const a1 = new El("a", "tab"), a2 = new El("a", "tab"); bar.appendChild(a1); bar.appendChild(a2); bar.appendChild(tab("admin", "Admin"));
-const looksw = new El("div", "looksw"), foot = new El("div", "sidefoot");
-const docL = {};
-const document = {documentElement: {dataset: {look: @@LOOK@@}}, createElement: tag => new El(tag), querySelector: sel => sel === ".sidefoot" ? foot : null,
-                  addEventListener: (ev, f) => { (docL[ev] = docL[ev] || []).push(f); }};
-const winL = {};
-const $ = id => id === "tabs" ? bar : id === "looksw" ? looksw : null;
-const TAB_LABEL = {home: "Home"};
-const addEventListener = (ev, f) => { (winL[ev] = winL[ev] || []).push(f); };
-const matchMedia = q => ({matches: @@WIDE@@});
-const api = new Function("document", "matchMedia", "$", "TAB_LABEL", "addEventListener", "bar", "groups",
-  """ + __import__("json").dumps("") + r""" + %s + "\n" + %s + "\nreturn {navGroup, KITE_NAV};");
-""" % (__import__("json").dumps(SRC[k0:k1]), __import__("json").dumps("const INDIA_CHARTS=true;\n"+SRC[n0:n1]))
-    def run_case(look, wide):
-        return prog.replace("@@LOOK@@", '"' + look + '"').replace("@@WIDE@@", "true" if wide else "false") + r"""
-const out = (() => { try { return api(document, matchMedia, $, TAB_LABEL, addEventListener, bar, groups); } catch(e){ return {err: e.message + "\n" + e.stack}; } })();
-if(out.err) { console.log("ERR " + out.err); process.exit(1); }
-const kite = out.KITE_NAV;
-const names = el => el.children.map(c => c.dataset.tab || c.dataset.grp || c.tag + "." + c.className);
-console.log(JSON.stringify({kite, top: names(bar), more: bar.querySelector(".mgrp[data-grp=more]") ? 1 : 0, homeText: home.childNodes[1].textContent, label: TAB_LABEL.home}));
+const els={}, $=id=>els[id] ||= new El(), classes=new Set(), saved={};
+const localStorage={getItem:k=>saved[k],setItem:(k,v)=>saved[k]=v};
+const media=new El(), matchMedia=q=>{assert.equal(q,"(max-width:900px)");return media};
+const addEventListener=(k,f)=>$("window").addEventListener(k,f);
+const TABS=["home","vol"], TAB_LABEL={home:"Home",vol:"Volatility"};
+let TAB="home";
+const [home,vol]=TABS.map(tab=>new El({tab})), bottom=new El({tab:"home"});
+home.childNodes=[{nodeType:3,textContent:"Home"}];
+home.attrs.role=vol.attrs.role="tab";
+const groups=["market","analysis"].map(grp=>new El({grp}));
+const [market,analysis]=groups;
+groups.forEach(g=>g.querySelector=()=>$(g.dataset.grp));
+vol.group=analysis;
+vol.closest=q=>q===".mgrp" ? vol.group : null;
+bottom.closest=q=>q==="#botnav" ? $("botnav") : null;
+const panes=TABS.map(pane=>new El({pane}));
+const tabs=[home,vol,bottom];
+const document={body:{classList:{contains:k=>classes.has(k),add:k=>classes.add(k),remove:k=>classes.delete(k)}},
+  querySelectorAll:q=>({".mgrp":groups,".tab":tabs,".tab[data-tab]":tabs,".pane":panes})[q],
+  querySelector:q=>q.includes('"vol"') ? vol : home};
+$("tabs").querySelector=q=>q===".tab.on" ? tabs.find(t=>t.on) : home;
+$("hidden").hidden=true;
+const menu=[home,$("hidden"),$("market"),$("analysis"),vol];
+$("tabs").querySelectorAll=q=>{ assert.equal(q,".tab,.mtoggle"); return menu; };
+$("side").querySelectorAll=()=>[$("navclose"),...menu];
+""" + nav + r"""
+function group(g,open){
+  assert.equal(g.dataset.open,String(open));
+  assert.equal(g.querySelector().attrs["aria-expanded"],String(open));
+}
+function drawer(open,focus){
+  assert.equal(classes.has("navopen"),open);
+  for(const id of ["navbtn","bnmore"]) assert.equal($(id).attrs["aria-expanded"],String(open));
+  for(const id of ["main","botnav"]) assert.equal($(id).inert,open);
+  assert.equal(document.activeElement,focus);
+}
+function key(id,key,target,expected,shiftKey=false){
+  assert(target.getClientRects().length);
+  target.focus();
+  let prevented=false;
+  $(id).fire("keydown",{key,target,shiftKey,preventDefault(){prevented=true}});
+  assert(prevented); assert.equal(document.activeElement,expected);
+}
+assert.equal(home.childNodes[0].textContent,"Dashboard");
+assert.equal($("navtitle").textContent,"Dashboard");
+$("navbtn").fire("click"); assert(!classes.has("navopen"));
+group(market,true); group(analysis,false);
+$("analysis").fire("click"); group(analysis,true); group(market,true);
+$("analysis").fire("click"); group(analysis,false);
+assert.equal(JSON.parse(saved["nbs.navgroups.v1"]).analysis,false);
+home.fire("click"); assert.equal(bottom.attrs["aria-current"],"page");
+media.matches=true; media.fire("change");
+assert.equal(home.childNodes[0].textContent,"Home"); assert.equal($("navtitle").textContent,"Home");
+for(const trigger of ["bnmore","navbtn"]){
+  $(trigger).focus(); $(trigger).fire("click"); drawer(true,$("navclose"));
+  group(analysis,false);
+  key("side","Tab",$("analysis"),$("navclose")); key("side","Tab",$("navclose"),$("analysis"),true);
+  key("tabs","ArrowDown",home,$("market")); key("tabs","ArrowUp",home,$("analysis"));
+  key("tabs","ArrowDown",$("analysis"),home); key("tabs","End",home,$("analysis"));
+  $("analysis").fire("click"); group(analysis,true);
+  key("side","Tab",vol,$("navclose")); key("side","Tab",$("navclose"),vol,true);
+  key("tabs","ArrowDown",$("analysis"),vol); key("tabs","ArrowUp",$("analysis"),$("market"));
+  key("tabs","ArrowDown",vol,home); key("tabs","ArrowUp",home,vol);
+  key("tabs","Home",vol,home); key("tabs","End",home,vol);
+  $("analysis").fire("click"); group(analysis,false);
+  assert.equal(TAB,"home");
+  $("window").fire("keydown",{key:"Escape"}); drawer(false,$(trigger));
+}
+for(const close of ["navclose","navscrim"]){
+  $("navbtn").fire("click"); $(close).fire("click"); drawer(false,$("navbtn"));
+}
+showTab("vol",false); group(analysis,true);
+home.fire("click");
+$("navbtn").fire("click"); vol.fire("click"); drawer(false,$("navbtn"));
+group(analysis,true); assert.equal($("navtitle").textContent,"Volatility");
+assert.deepEqual(panes.map(p=>p.on),[false,true]);
+assert.deepEqual([home,vol].map(b=>b.attrs["aria-selected"]),["false","true"]);
+assert.equal(bottom.attrs["aria-current"],undefined);
+$("navbtn").fire("click"); media.matches=false; media.fire("change"); drawer(false,vol);
+assert.equal($("navtitle").textContent,"Volatility");
 """
-    import json, subprocess
-    # a Zerodha look on a wide screen builds the bar
-    prog_k = run_case("kite", True)
-    prog_k += r"""
-const more = bar.children.find(c => c.dataset && c.dataset.grp === "more");
-const moreItems = more.children[1].children.map(c => c.dataset.tab || c.tag + "." + c.className);
-console.log(JSON.stringify({moreItems}));
-// the groups are dropdowns opened by a click, one at a time
-const open = g => g.dataset.open === "true";
-out.navGroup(groups.market, true);                     // the page showing lives in it: NOT a reason to drop it down
-console.log(JSON.stringify({openedByPage: open(groups.market)}));
-out.navGroup(groups.market, true, true); bar.fire("click", groups.market.children[0]);
-console.log(JSON.stringify({openedByClick: open(groups.market)}));
-out.navGroup(groups.analysis, true, true); bar.fire("click", groups.analysis.children[0]);
-console.log(JSON.stringify({afterSecond: {market: open(groups.market), analysis: open(groups.analysis)}}));
-(docL.click || []).forEach(f => f({target: new El("div")}));
-console.log(JSON.stringify({afterOutsideClick: {analysis: open(groups.analysis)}}));
-out.navGroup(groups.research, true, true); (winL.keydown || []).forEach(f => f({key: "Escape"}));
-console.log(JSON.stringify({afterEscape: open(groups.research)}));
-out.navGroup(groups.market, true, true); bar.fire("click", groups.market.children[1].children[0]);
-console.log(JSON.stringify({afterPickingAPage: open(groups.market)}));
-"""
-    r = subprocess.run([NODE, "-e", prog_k], capture_output=True, text=True, timeout=60)
-    lines = [l for l in r.stdout.splitlines() if l.startswith("{")]
-    res = {}
-    for l in lines:
-        res.update(json.loads(l))
-    ok_run = r.returncode == 0 and bool(res)
-    check("the top bar's own code, run for real on a copy of the menu's structure: it runs", ok_run, ((r.stdout or "") + (r.stderr or ""))[-600:])
-    if ok_run:
-        check("the used-most pages stay on the bar, in order, with the four groups and More after them",
-              res["top"][:6] == ["home", "positions", "tradeset", "signal", "chart", "chain"] and res["top"][6:] == ["tools", "market", "analysis", "research", "more"], res["top"])
-        check("More holds TradingView, the two account links, Admin - and the theme switch and sign-out",
-              res["moreItems"] == ["tradingview", "a.tab", "a.tab", "admin", "div.looksw", "div.sidefoot"], res["moreItems"])
-        check("Home is called Dashboard, on the bar and in the phone's title", res["homeText"] == "Dashboard" and res["label"] == "Dashboard")
-        check("a dropdown is not opened by the page you are on living in it", res["openedByPage"] is False)
-        check("...it opens when clicked", res["openedByClick"] is True)
-        check("only one dropdown is open at a time", res["afterSecond"] == {"market": False, "analysis": True}, res["afterSecond"])
-        check("a click anywhere else closes it", res["afterOutsideClick"] == {"analysis": False}, res["afterOutsideClick"])
-        check("Escape closes it", res["afterEscape"] is False)
-        check("choosing a page in it closes it", res["afterPickingAPage"] is False)
-    # anything else leaves the menu as it was
-    for look, wide in (("kite", False),):
-        r = subprocess.run([NODE, "-e", run_case(look, wide) + r"""
-out.navGroup(groups.market, true);
-console.log(JSON.stringify({openByPage: groups.market.dataset.open === "true"}));"""], capture_output=True, text=True, timeout=60)
-        res2 = {}
-        for l in r.stdout.splitlines():
-            if l.startswith("{"):
-                res2.update(json.loads(l))
-        check(f"a phone leaves the menu alone: same buttons in the same places, no More, Home still Home, "
-              "and a group still opens for the page you are on",
-              r.returncode == 0 and res2.get("kite") is False and "more" not in res2.get("top", []) and res2.get("homeText") == "Home"
-              and res2.get("openByPage") is True and res2["top"][:7] == ["home", "positions", "tradeset", "signal", "chart", "tradingview", "chain"], (res2, (r.stderr or "")[-200:]))
+    r = subprocess.run([NODE, "-e", prog], capture_output=True, text=True, timeout=60)
+    check("group state, labels, keyboard focus, drawer dismissal, tab selection and resize", r.returncode == 0, r.stderr[-900:])
 
-
-print("7. THE TWELVE UPGRADES (25 Sep 2026, 'do all'): the left column, the Signal page's order, the Dashboard")
-check("the look flag the panels once tested is gone (there is one look)", "LOOK_KITE" not in SRC)
-check("the left column is a wrapper (not a box of its own in a narrow layout), holding the watchlist and the day's panels",
-      '<div class="kcol" id="kcol">\n  <div class="kstick">' in SRC
-      and '<div class="markets" id="markets" role="tablist"></div>\n   <div class="kside" id="kside"></div>' in SRC
+print("7. WORKSPACE PANELS AND STATUS")
+check("one look and a single instrument tablist moved ahead of the panels",
+      "LOOK_KITE" not in SRC and '<div class="kcol" id="kcol">\n  <div class="kstick">' in SRC
+      and SRC.count('id="markets" role="tablist"') == 1 and '<div class="kside" id="kside"></div>' in SRC
+      and 'rail.className = "mrail"' in SRC and 'kc.before(rail);\n    rail.appendChild(mk);' in SRC
       and ".kcol,.kstick{display:contents}" in CSS and ".kside,.kdash{display:none}" in CSS)
-check("(8) the strip under the top bar is gone on a wide screen - its state is in the left column", ':root[data-look="kite"] header{display:none}' in KITE)
+check("responsive instrument cards, visible selection and scrollable mobile prices",
+      ".mrail > #markets{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))" in KITE
+      and 'grid-template-areas:"nm px" "ex st"' in KITE
+      and ".mkt[aria-selected=true]{background:var(--tint);box-shadow:inset 0 -3px var(--accent)" in wide
+      and ".mrail #markets{grid-auto-columns:minmax(148px,1fr);overflow-x:auto" in mobile)
+check("rounded, bordered panels, tabular numbers and a highlighted ticket",
+      ".pane > :is(.card,.top3 > .card" in KITE and "background:var(--surface);border:1px solid var(--bd);border-radius:var(--r-lg);box-shadow:var(--shadow)" in KITE
+      and ".pane td{font-variant-numeric:tabular-nums}" in WORK and ".herocard#sigcard{margin-top:0!important" in WORK
+      and "background:linear-gradient(var(--tint),transparent 160px),var(--surface)" in WORK)
+header = SRC[SRC.index("<header><div class=\"hd\">"):].split("</header>")[0]
+check("visible wrapping header owns accessible market, feed, clock and market switch",
+      "header{display:block;top:0}" in WORK and ".hd .status{display:flex;flex-wrap:wrap" in WORK
+      and ".status :is(.feedtag,.st-clock){display:inline-flex}" in WORK
+      and all(x in header for x in ('id="beat"', 'id="mkt" role="status"', 'id="feed" role="status"', 'id="upd"', 'id="mktsw"', 'id="kite"'))
+      and 'id="tlivestat" role="status"' in SRC and '#tlivestat.err{background:var(--warn-bg);color:var(--warn-strong)}' in WORK)
 sig_order = ["> .thead", "> .hero", "#twhy", "#tstats", "#tiles", "#tcontract", "#tissued", "#tlivestat", "#lswitch", "#sigtrade",
              "#reason", "#tovernight", "#gauges", "#room", "#sigmovers", "#risk", "#gnote"]
 orders = []
@@ -420,20 +447,27 @@ for sel in sig_order:
     orders.append(int(m.group(1)) if m else None)
 check("(2) the Signal card reads: the verdict, why it is held (with its clock), Index price and Reward : risk, then the trade, targets and stop, the "
       "risk and reward, the indicators, then the sizing note and the footnote last", None not in orders and orders == sorted(orders) and orders[0] == 1, orders)
-check("(2) and the page: the signal first; the session block and its counts are gone (25 Sep 2026: the Today box in the left column says it)",
+check("(2) and the page: the signal first; the session block and its counts are gone (25 Sep 2026: the Today box in the side panel says it)",
       ":root[data-look=\"kite\"] #sigcard{order:1}" in KITE and "#session{" not in KITE and "#sfeed" not in KITE)
-check("(3) the indicators are the left column of the card and the room to run the right one; the bars no longer span the page",
-      "#sigcard{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:44px}" in KITE
+check("wide ticket puts indicators and room to run in separate columns",
+      "#sigcard{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);" in KITE
+      and "var(--surface);column-gap:20px}" in WORK
       and "#gauges{order:16;grid-column:1;grid-row:span 2}" in KITE and "#room{order:17;grid-column:2}" in KITE
       and "#sigmovers{order:18;grid-column:2}" in KITE)
-check("(4) the live-orders control is a switch with its state in colour, on the card and in the left column",
-      "#tlive::before,:root[data-look=\"kite\"] #ailive::before" in KITE and ".klive.on{color:#fff;background:#c62828" in KITE)
-check("(5) the day's move and the trend's strength are said once (their own card beside the signal), the tile that repeated them is hidden",
+check("(4) the live-orders control is a switch with its state in colour, on the card and in the side panel",
+      "#tlive::before,:root[data-look=\"kite\"] #ailive::before" in KITE and ".klive.on{color:#fff;background:#c62828" in KITE
+      and ":is(#tlive.on,#ailive.on,#dashlive.on){background:#c62828;border-color:#c62828;color:#fff}" in KITE)
+check("(5) the day's move and the trend's strength are said once (context cards below the signal), the tile that repeated them is hidden",
       '.tile[data-k="day-move"],:root[data-look="kite"] #sigcard .tile[data-k="trend-strength"]{display:none}' in KITE
       and 'data-k="${esc(String(l).toLowerCase()' in SRC)
-check("(6) the figures that matter are large and light", ".tile .v{font-size:26px;font-weight:400" in KITE and "#snet" not in KITE and ".kd-n{font-size:44px;font-weight:300" in KITE)
-check("(7) the standing notice is Kite's pale yellow and one slim line; orange is kept for real warnings",
-      ".notice.risk{background:var(--note-bg);border:1px solid var(--note-bd);color:var(--note-ink);padding:7px 14px;font-size:13px}" in KITE
+check("prominent figures use workspace fonts and tabular digits",
+      base["f-ui"].startswith("system-ui") and base["f-mono"].startswith("ui-monospace")
+      and ".tile .v{font-size:26px" in KITE and "#snet" not in KITE and ".kd-n{font-size:44px" in KITE
+      and ".psum.kd-kpi b{font-size:22px;font-weight:650}" in WORK
+      and ":is(td,.knum,.kr b,.tile .v,.mkt .px){font-variant-numeric:tabular-nums}" in KITE)
+check("standing disclosure wraps and remains distinct from stale warnings",
+      "#riskbox{background:var(--note-bg);color:var(--note-ink);border:1px solid var(--note-bd)" in WORK
+      and "#riskbox > summary{white-space:normal;overflow:visible" in WORK
       and ".notice.stale{background:var(--warn-bg);" in KITE)
 check("(9) the session block is gone: no strip, no per-index chips, no runs-all-session switch, no endpoint for it",
       "function sessionStrip" not in SRC and 'id="schips"' not in SRC and "aotog" not in SRC and "/api/alwayson" not in SRC
@@ -450,12 +484,49 @@ check("(12) the Dashboard leads with its two big figures and every index in a ro
       and ".hsec:has(#gmk){order:5}" in KITE and '<div class="kdash" id="kdash"></div>' in SRC)
 
 if NODE:
+    start = SRC.index('$("beat").className = "beat" +')
+    status = SRC[start:SRC.index("\n", SRC.index('$("upd").textContent =', start))]
+    feed = SRC[SRC.index("let FEEDSTATE ="):SRC.index('$("honest").innerHTML=')]
+    state_decl = re.search(r"^\s*(?:let|var)\s+stateLost\s*=\s*false\b", SRC, re.M)
+    check("connection loss flag starts clear", state_decl is not None)
+    prog = """
+"use strict";
+const assert = require("node:assert/strict");
+const els = {}, $ = id => els[id] ||= {};
+const LAST = {market_open:true, updated:"23:28:13"};
+""" + (state_decl.group() if state_decl else "") + """;
+function update(s,cas=false){
+""" + status + "}\n" + feed + """
+update(LAST); feedTag(true,0);
+assert.equal($("mkt").textContent,"Market open");
+assert.equal($("beat").className,"beat live");
+assert.equal($("upd").textContent,"23:28:13 IST");
+assert.equal($("feed").textContent,"Live");
+feedTag(false,45);
+assert.equal($("feed").textContent,"Stalled");
+assert.equal($("feed").className,"feedtag off");
+update({...LAST,stale:true});
+assert.equal($("mkt").textContent,"feed down");
+assert.equal($("beat").className,"beat");
+stateLost=true; update(LAST);
+assert.equal($("mkt").textContent,"connection lost");
+assert.equal($("beat").className,"beat");
+stateLost=false; update(LAST);
+assert.equal($("mkt").textContent,"Market open");
+assert.equal($("beat").className,"beat live");
+"""
+    r = subprocess.run([NODE, "-e", prog], capture_output=True, text=True, timeout=60)
+    check("header updates market, clock, live and stale feed states, connection loss and recovery", r.returncode == 0, r.stderr[-800:])
+
     a0 = SRC.index("let KSIDE_HTML = \"\", KDASH_HTML = \"\";")
     a1 = SRC.index("function homeDraw(s){", a0)
-    fn_src = SRC[a0:a1]
+    reset_start = SRC.index('const panel = $("kside");', SRC.index("if(!CUR || !(s.order||[]).includes(CUR))"))
+    reset = SRC[reset_start:SRC.index("markets(s);", reset_start)]
+    fn_src = SRC[a0:a1] + "\nfunction resetPanel(s){\n" + reset + "}\n"
     prog = r"""
 const assert = require("assert");
 class Fake { constructor(){ this.style = {}; this.dataset = {}; this.attrs = {}; this.textContent = ""; this.className = ""; this.L = {}; this.clicks = 0; this.writes = 0; this._html = ""; }
+  contains(b){ return b.parent === this; }
   set innerHTML(v){ this._html = v; this.writes++; } get innerHTML(){ return this._html; }
   getAttribute(k){ return this.attrs[k] === undefined ? null : this.attrs[k]; } addEventListener(ev, f){ this.L[ev] = f; } click(){ this.clicks++; } }
 function world(look){
@@ -463,15 +534,16 @@ function world(look){
   els.beat.className = "beat live"; els.mkt.textContent = "Market open"; els.feed.textContent = "Live"; els.upd.textContent = "23:28:13 IST";
   els.tlive.style.display = ""; els.tlive.attrs["aria-pressed"] = "false"; els.tclear.style.display = "none"; els.bias.textContent = "No trade";
   const calls = {selected: [], tabs: []};
-  const env = {CUR: "BTC", $: id => els[id] || null,
+  const LAST = {indices:{BTC:{}}};
+  const env = {CUR: "BTC", LAST, $: id => els[id] || null,
     esc: t => String(t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])),
     money: v => (v >= 0 ? "+" : "−") + "$" + Math.abs(Math.round(v)).toLocaleString("en-US"),
     num: (v, d = 2) => v === null || v === undefined || isNaN(v) ? "—" : Number(v).toFixed(d),
     fundsLabel: f => f.asset + " " + f.available.toFixed(2),
     selectIndex: k => calls.selected.push(k), showTab: t => calls.tabs.push(t),
     switchMarketShortcut: () => { calls.switched = (calls.switched || 0) + 1; }};
-  const f = new Function(...Object.keys(env), """ + __import__("json").dumps(fn_src) + r""" + "; return {kiteSide, kiteDash};")(...Object.values(env));
-  return {els, calls, ...f};
+  const f = new Function(...Object.keys(env), """ + __import__("json").dumps(fn_src) + r""" + "; return {kiteSide, kiteDash, resetPanel};")(...Object.values(env));
+  return {els, calls, LAST, ...f};
 }
 const S = (over) => Object.assign({
   indices: {BTC: {bias: "NEUTRAL", spot: 84090.9, confidence: "N/A"}}, order: ["BTC"], tickets: {BTC: {ticket: null}},
@@ -488,7 +560,9 @@ assert.strictEqual(w.els.kside.writes, 0, "no state, nothing drawn");
 // a quiet day
 w = world("kite"); w.kiteSide(S());
 let h = w.els.kside.innerHTML;
-assert.ok(h.includes("Market open") && h.includes("beat live") && h.includes("23:28:13 IST"), "the market's state, in the column");
+assert.ok(!/kstat|Market open|beat live|23:28:13 IST/.test(h), "no stale status copy in the panel");
+assert.equal(w.els.kside.dataset.instrument,"BTC");
+assert.ok(h.includes('data-kact="live" role="switch"'), "accessible live switch");
 assert.ok(h.includes("Live orders") && h.includes('aria-checked="false"') && h.includes(">OFF<") && !h.includes("klive on"), "the switch reads OFF");
 assert.ok(h.includes("No open trade on BTC. No trade."), "no trade open");
 assert.ok(h.includes("Today") && h.includes("+$98") && h.includes("<span>Tickets</span><b>10</b>")
@@ -508,7 +582,7 @@ assert.ok(h.includes("T1 860.00 ✓") && h.includes("T2 940.00") && !h.includes(
 assert.ok(h.includes("Clear ticket"), "an exit when there is one to make");
 assert.ok(h.includes('aria-checked="true"') && h.includes("klive on") && h.includes(">ON<"), "the switch reads ON");
 assert.ok(!h.includes("No open trade"));
-w.els.tclear.style.display = "none"; KS = null;
+w.els.tclear.style.display = "none";
 w.kiteSide(S({tickets: {BTC: {ticket: TK}}}));
 assert.ok(!w.els.kside.innerHTML.includes("Clear ticket"), "no exit button when the page has none to press");
 
@@ -522,13 +596,33 @@ assert.strictEqual(w.els.kside.writes, 1, "the same picture is not written again
 w.kiteSide(S({session: {net: 120, booked: 120, open: 0, issued: 11}}));
 assert.strictEqual(w.els.kside.writes, 2, "a change is");
 
-// the buttons press the real ones
+// A missing instrument clears the controls and invalidates cached markup.
+const original = w.els.kside.innerHTML;
+w.resetPanel({indices:{}});
+assert.equal(w.els.kside.innerHTML,"");
+assert.equal(w.els.kside.dataset.instrument,undefined);
+w.kiteSide(S({session: {net: 120, booked: 120, open: 0, issued: 11}}));
+assert.equal(w.els.kside.innerHTML,original);
+w.els.kside.dataset.instrument="ETH";
+w.resetPanel(S());
+assert.equal(w.els.kside.innerHTML,"");
+
+// the buttons delegate only to the fake card controls
 w = world("kite"); w.kiteSide(S({tickets: {BTC: {ticket: TK}}}));
-const press = k => w.els.kside.L.click({target: {closest: () => ({dataset: {kact: k}})}});
+const panel = w.els.kside;
+const press = (k,parent=panel) => panel.L.click({target: {closest: () => ({parent,dataset: {kact: k}})}});
+press("live",null);
+panel.dataset.instrument="ETH";
+press("live"); press("clear");
+panel.dataset.instrument="BTC";
+delete w.LAST.indices.BTC;
+press("clear"); press("live");
+assert.deepStrictEqual([w.els.tlive.clicks,w.els.tclear.clicks],[0,0],"detached, mismatched and missing instruments cannot act");
+w.LAST.indices.BTC={};
 press("live"); press("clear"); press("clear");
 assert.strictEqual(w.els.tlive.clicks, 1, "the switch presses the card's own switch (which asks you to confirm)");
 assert.strictEqual(w.els.tclear.clicks, 2);
-w.els.kside.L.click({target: {closest: () => null}});
+panel.L.click({target: {closest: () => null}});
 assert.strictEqual(w.els.tlive.clicks, 1, "a click elsewhere in the column does nothing");
 
 // nothing from outside is trusted as markup
@@ -584,25 +678,33 @@ w.els.kdash.L.click({target: {closest: q => q === "tr[data-k]" ? {dataset: {k: "
 assert.deepStrictEqual(w.calls.selected, ["BTC"], "a row still opens its Signal page");
 console.log("ok:panels");
 """
-    prog = prog.replace("w.els.tclear.style.display = \"none\"; KS = null;", "w.els.tclear.style.display = \"none\";")
     import json as _json, subprocess as _sp
     r = _sp.run([NODE, "-e", prog], capture_output=True, text=True, timeout=60)
-    check("the left column's and the Dashboard's own code, run for real: what they say, what they press, what they escape, and that they cope with what is missing",
+    check("the side panel's and the Dashboard's own code, run for real: what they say, what they press, what they escape, and that they cope with what is missing",
           "ok:panels" in r.stdout and r.returncode == 0, ((r.stdout or "") + (r.stderr or ""))[-800:])
 
 
-print("8. THE TREND, THE DAY'S MOVE AND THE CONFIDENCE ARE A BAND ACROSS THE TOP (25 Sep 2026: 'move this ... on top of screen side by side from left corner to right corner')")
-check("on a wide screen they come first on the Signal page, three across, with a rule under them",
-      re.search(r'\.pane\[data-pane="signal"\] \.top3\{order:0;gap:36px;[^}]*grid-template-columns:1fr 1\.3fr \.8fr\}', KITE) is not None
-      and ".top3 .card{margin:0;border-bottom:0;" in KITE)  # margin:0 - the sibling rule `.card + .card` would push the 2nd and 3rd 14px lower than the 1st
-check("nothing of the band is left in the old three-across-half-width form", ".top3{grid-template-columns:1fr 1fr}" not in KITE)
+print("8. SIGNAL FIRST, RESPONSIVE CONTEXT CARDS BELOW")
+check("the responsive trend, move and confidence grid follows the ticket",
+      "#sigcard{order:1}" in KITE and ".pane[data-pane=signal] .top3{order:3;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr))}" in WORK
+      and ".top3 .card{background:var(--surface);border:1px solid var(--bd)" in KITE)
+check("narrow ticket stacks indicators and keeps ladder details visible",
+      "@media(max-width:1100px){" in WORK and "#sigcard > :is(#gauges,#room,#sigcpr,#sigmovers){grid-column:1/-1;grid-row:auto}" in WORK
+      and "@media(max-width:560px){" in WORK and 'grid-template-areas:"d k n" ". od rs" ". bar bar"' in WORK
+      and "#ladder > .rung > .od{display:block" in WORK)
 check("the confidence ring sits beside its words in the band, so the band is no taller than its other two cards",
       ".top3 .ring{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;" in KITE and ".top3 .ring svg{grid-row:1 / span 2}" in KITE)
-print("9. THE LEFT COLUMN")
-check("the left column cannot slide over the footer: its sticky part is inside a full-height wrapper",
-      ".wrap > .kcol{display:block;grid-column:1;grid-row:1 / span 6;align-self:stretch;margin-top:16px}" in KITE
-      and ".kcol > .kstick{display:flex;" in KITE)
-
+print("9. RESPONSIVE SIDE PANELS")
+check("wide layout keeps the scrolling right column in the work row above disclosures",
+      ".wrap{grid-template-columns:minmax(0,1fr) clamp(260px,20vw,344px)" in wide
+      and ".wrap > .sections{grid-column:1;grid-row:work" in wide
+      and ".wrap > #kcol{grid-column:2;grid-row:work" in wide
+      and "[work] auto [disclosures] auto" in wide and ".wrap > footer{grid-row:disclosures}" in wide
+      and re.search(r"\.kcol > \.kstick\{[^}]*position:sticky;[^}]*overflow-y:auto", KITE)
+      and "#kcol .kstick{top:70px;max-height:calc(100dvh - 88px)}" in wide)
+check("intermediate widths release sticky positioning and fit panels into rows",
+      ".wrap{display:block}" in medium and "#kcol .kstick{position:static;max-height:none}" in medium
+      and "#kside{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))" in medium)
 
 print("10. WHY A TICKET IS HELD, WITH ITS CLOCK, AND SPOT / REWARD : RISK, RIGHT UNDER THE VERDICT (25 Sep 2026)")
 i_hero = SRC.index('<div class="hero">\n  <div class="v" id="bias">')
