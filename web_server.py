@@ -5806,6 +5806,28 @@ button.mgroup:hover{color:var(--ink-2)}
   :root[data-look] #ladder > .rung > .od{display:block;text-align:left}
   :root[data-look] #ladder > .rung > .k{white-space:normal}
 }
+
+/* Desk shortcuts: align each title and description beside its icon. */
+#dgrid .dcard{display:grid;grid-template-columns:36px minmax(0,1fr);
+  gap:4px 12px;align-content:start;overflow-wrap:anywhere}
+#dgrid .dcard .i{grid-row:1 / 3;display:grid;place-items:center;height:36px;
+  background:var(--raised);border-radius:10px;color:var(--accent-text)}
+#dgrid .dcard b{margin:0}
+@media(max-width:540px){
+  #dgrid{grid-template-columns:minmax(0,1fr)}
+}
+
+/* Let a long reading move below its label on narrow screens. */
+:is(#pulse,#volstats,#gkstats,#intstats,#sgap){
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:6px 12px}
+:is(#pulse,#volstats,#gkstats,#intstats,#sgap) > .pr{
+  flex-wrap:wrap;row-gap:3px;overflow-wrap:anywhere;padding:8px 10px;
+  background:var(--raised);border-bottom:0;border-radius:8px}
+:is(#pulse,#volstats,#gkstats,#intstats,#sgap) > .pr > b{margin-inline-start:auto}
+
+/* Subtle row guides, leaving highlighted days and hover states alone. */
+:where(table.scr,table.watch) tbody tr:where(:nth-child(even):not(.today):not(:hover)){
+  background-color:color-mix(in srgb,var(--ink) 3%,transparent)}
 </style>
 <script>
 // There is one look, Zerodha's, in three schemes: white (the default), dark, and terminal (27 Oct 2026) - the dark
