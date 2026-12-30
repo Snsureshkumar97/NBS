@@ -145,6 +145,7 @@ INSTRUMENTS = {
         "has_free_option_chain": True,
     },
     "BANKNIFTY": {
+        "enabled": False,
         "yahoo_ticker": "^NSEBANK",
         "nse_symbol": "BANKNIFTY",
         "kite_exchange": "NSE",
