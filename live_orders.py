@@ -427,6 +427,7 @@ class Executor:
     # ------------------------------------------------------------ entry
     def _enter(self, trade, source="rule"):
         index, tid = trade["index"], trade.get("trade_id")
+        if index == "BANKNIFTY": return
         who = "AI " if source == "ai" else ""
         now = self.now()
         today = self._today()
