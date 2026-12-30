@@ -1070,6 +1070,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         import datetime as _dt
         names = config.instruments_in(market)
         name = (qs.get("index") or [""])[0].upper()
+        if name in config.INSTRUMENTS and not config.INSTRUMENTS[name].get("enabled", True):
+            return self._send(json.dumps({"index": name, "rows": [], "note": "This index is disabled.", "error": "This index is disabled."}), "application/json")
         if name not in names:
             name = names[0] if names else ""
         feed = feeds.for_user(user, market)
@@ -1182,6 +1184,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
         names = config.instruments_in(market)
         name = (qs.get("index") or [""])[0].upper()
+        if name in config.INSTRUMENTS and not config.INSTRUMENTS[name].get("enabled", True):
+            return self._send(json.dumps({"index": name, "rows": [], "note": "This index is disabled.", "error": "This index is disabled."}), "application/json")
         if name not in names:
             name = (self._current_index(user) if hasattr(self, "_current_index")
                     else None) or (names[0] if names else "")
@@ -1607,7 +1611,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return reply(False, "Refused: that request did not come from this site.", 403)
         market = self._current_market()
         if market not in ("nse_index", "crypto"):
-            return reply(False, "Live orders are only for Nifty, Bank Nifty, Sensex, Midcap Select and Bitcoin.", 400)
+            return reply(False, "Live orders are only for Nifty, Sensex, Midcap Select and Bitcoin.", 400)
         if market == "nse_index" and _state["mode"] == "free":
             return reply(False, "Live orders need Zerodha mode, not the free data mode.", 400)
         index = (form.get("index") or "").strip().upper()
@@ -1623,12 +1627,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
             allowed = delta_orders.INDICES
         if index != "ALL" and index not in allowed:
             return reply(False, ("Live orders on Exness are for Bitcoin and gold." if exness else
-                                 "Live orders are only for Nifty, Bank Nifty, Sensex and Midcap Select on Zerodha, and Bitcoin "
+                                 "Live orders are only for Nifty, Sensex and Midcap Select on Zerodha, and Bitcoin "
                                  "on Delta Exchange India."), 400)
         ex = getattr(feeds.for_user(user, market), "live", None)
         if ex is None:
             return reply(False, "Live orders are not available for this account.", 400)
         on = (form.get("on") or "") in ("1", "true", "on")
+        if market == "nse_index" and on:
+            active = set(config.instruments_in(market))
+            allowed = [i for i in allowed if i in active]
+            if not allowed or (index != "ALL" and index not in allowed):
+                return reply(False, "This index is disabled.", 400)
         source = (form.get("source") or "rule").strip().lower()
         if source not in ("rule", "ai"):
             return reply(False, "Unknown kind of ticket.", 400)
@@ -2193,6 +2202,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         market = self._current_market()
         names = config.instruments_in(market)
         name = (qs.get("index") or [""])[0].upper()
+        if name in config.INSTRUMENTS and not config.INSTRUMENTS[name].get("enabled", True):
+            return self._send(json.dumps({"index": name, "rows": [], "note": "This index is disabled.", "error": "This index is disabled."}), "application/json")
         if name not in names:
             name = names[0] if names else ""
         feed = feeds.for_user(user, market)
@@ -3328,7 +3339,7 @@ _PAGE_TEMPLATE = r"""<!doctype html>
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<title>TradePicker — Nifty · Bank Nifty · Sensex · Bitcoin</title>
+<title>TradePicker — Nifty · Sensex · Bitcoin</title>
 <style>
 /* Kite's palette, so this screen and kite.zerodha.com can sit in adjacent
    tabs without the eye having to re-calibrate between them. The up/down pair
@@ -5889,7 +5900,7 @@ button.mgroup:hover{color:var(--ink-2)}
  <button id="navclose" type="button" aria-label="Close menu">×</button>
  <a class="sbrand" href="/" style="color:inherit;text-decoration:none">
   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="6" fill="#1b1b20" stroke="#2a2a31"/><rect x="4.6" y="11.5" width="2.2" height="6" rx="1" fill="#3a4050"/><rect x="8.3" y="9.5" width="2.2" height="8" rx="1" fill="#3a4050"/><rect x="12" y="6.5" width="2.6" height="11" rx="1.1" fill="#4d94e8"/><rect x="16.4" y="12.5" width="2.2" height="5" rx="1" fill="#3a4050"/><circle cx="13.3" cy="4.4" r="2.1" fill="#4caf50"/><path d="M12.4 4.4l.7.7 1.3-1.4" stroke="#0d1117" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-  <div>TradePicker<small id="sidesub">Nifty · Bank Nifty · Sensex · Bitcoin</small></div>
+  <div>TradePicker<small id="sidesub">Nifty · Sensex · Bitcoin</small></div>
  </a>
  <div class="mseg" id="mseg" role="group" aria-label="Market" hidden></div>
  <div class="sidechips" id="sidechips">
@@ -6087,7 +6098,7 @@ button.mgroup:hover{color:var(--ink-2)}
   <div>
   <p class="eyebrow" role="heading" aria-level="2">Overview</p>
   <h1>Welcome, <span class="who" id="who">—</span></h1>
-  <p class="said" id="said">Nifty, Bank Nifty and Sensex — one screen for the session.</p>
+  <p class="said" id="said">Nifty and Sensex — one screen for the session.</p>
   <p class="said" id="renewline"></p>
   </div>
   <div class="acts">
@@ -6255,7 +6266,7 @@ button.mgroup:hover{color:var(--ink-2)}
 @@OTHER@@
    <div class="gnote">TradingView&rsquo;s own chart page, in a frame, with all of its indicators and drawing tools. It
     loads from tradingview.com only while this tab is open; nothing on it is read by this tool or by Ask TradePicker.
-    <b>Live or delayed:</b> Bitcoin (Bitstamp) is live. Nifty, Bank Nifty and Sensex are <b>delayed 15 minutes</b> by
+    <b>Live or delayed:</b> Bitcoin (Bitstamp) is live. Nifty and Sensex are <b>delayed 15 minutes</b> by
     TradingView&rsquo;s exchange licence unless you sign in inside the frame with an account that has real-time NSE/BSE
     data - the tool cannot change that. For prices live to the tick use this tool&rsquo;s own Chart tab; contract
     (strike) charts, from the option chain or a ticket&rsquo;s View chart, are drawn with TradingView&rsquo;s open-source
@@ -11027,9 +11038,9 @@ function greet(s){
     return;
   }
   $("said").textContent = k.connected
-    ? (k.user_id ? `Connected to Zerodha as ${"\u2022\u2022\u2022\u2022" + String(k.user_id).slice(-2)}. Nifty, Bank Nifty and `
+    ? (k.user_id ? `Connected to Zerodha as ${"\u2022\u2022\u2022\u2022" + String(k.user_id).slice(-2)}. Nifty and `
                  + `Sensex — one screen for the session.`
-                 : "Connected to Zerodha. Nifty, Bank Nifty and Sensex — one "
+                 : "Connected to Zerodha. Nifty and Sensex — one "
                  + "screen for the session.")
     : "Connect your Zerodha account to see live signals.";
 }
@@ -13086,7 +13097,7 @@ function sigMovers(){
     + (m.down.length ? m.down.map(x => moverRow(x, m.max)).join("") : '<div class="mv-note">none down</div>')
     + `<div class="mv-note">${b ? `${b.up} up &middot; ${b.down} down of ${b.total} &middot; ` : ""}context only - not part of the signal</div>`;
 }
-const MV_INDICES = ["NIFTY", "BANKNIFTY", "SENSEX"];      // the indices market_map.py has a stock list for
+const MV_INDICES = ["NIFTY", "SENSEX"];      // the indices market_map.py has a stock list for
 let MV_IDX = null, MV_AT = 0, MV_HTML = "";
 async function moversDraw(force){
   const el = $("kdmov");
