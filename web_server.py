@@ -1070,6 +1070,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         import datetime as _dt
         names = config.instruments_in(market)
         name = (qs.get("index") or [""])[0].upper()
+        if name in config.INSTRUMENTS and not config.INSTRUMENTS[name].get("enabled", True):
+            return self._send(json.dumps({"index": name, "rows": [], "note": "This index is disabled.", "error": "This index is disabled."}), "application/json")
         if name not in names:
             name = names[0] if names else ""
         feed = feeds.for_user(user, market)
@@ -1182,6 +1184,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
         names = config.instruments_in(market)
         name = (qs.get("index") or [""])[0].upper()
+        if name in config.INSTRUMENTS and not config.INSTRUMENTS[name].get("enabled", True):
+            return self._send(json.dumps({"index": name, "rows": [], "note": "This index is disabled.", "error": "This index is disabled."}), "application/json")
         if name not in names:
             name = (self._current_index(user) if hasattr(self, "_current_index")
                     else None) or (names[0] if names else "")
@@ -1629,6 +1633,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if ex is None:
             return reply(False, "Live orders are not available for this account.", 400)
         on = (form.get("on") or "") in ("1", "true", "on")
+        if market == "nse_index" and on:
+            active = set(config.instruments_in(market))
+            allowed = [i for i in allowed if i in active]
+            if not allowed or (index != "ALL" and index not in allowed):
+                return reply(False, "This index is disabled.", 400)
         source = (form.get("source") or "rule").strip().lower()
         if source not in ("rule", "ai"):
             return reply(False, "Unknown kind of ticket.", 400)
@@ -2193,6 +2202,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         market = self._current_market()
         names = config.instruments_in(market)
         name = (qs.get("index") or [""])[0].upper()
+        if name in config.INSTRUMENTS and not config.INSTRUMENTS[name].get("enabled", True):
+            return self._send(json.dumps({"index": name, "rows": [], "note": "This index is disabled.", "error": "This index is disabled."}), "application/json")
         if name not in names:
             name = names[0] if names else ""
         feed = feeds.for_user(user, market)
@@ -13086,7 +13097,7 @@ function sigMovers(){
     + (m.down.length ? m.down.map(x => moverRow(x, m.max)).join("") : '<div class="mv-note">none down</div>')
     + `<div class="mv-note">${b ? `${b.up} up &middot; ${b.down} down of ${b.total} &middot; ` : ""}context only - not part of the signal</div>`;
 }
-const MV_INDICES = ["NIFTY", "BANKNIFTY", "SENSEX"];      // the indices market_map.py has a stock list for
+const MV_INDICES = ["NIFTY", "SENSEX"];      // the indices market_map.py has a stock list for
 let MV_IDX = null, MV_AT = 0, MV_HTML = "";
 async function moversDraw(force){
   const el = $("kdmov");
