@@ -39,6 +39,7 @@ WHAT DELIBERATELY DID NOT CHANGE
 """
 
 import datetime as dt
+from fractions import Fraction
 import re
 import threading
 import time
@@ -150,6 +151,21 @@ def cfd_pnl(trade, price):
     return round((sign * (float(price) - float(entry)) - float(trade.get("entry_spread") or 0.0)) * units, 2)
 
 
+def _below_t3_minimum(name, rec, rr, need):
+    market = (config.INSTRUMENTS.get(name) or {}).get("market") or config.DEFAULT_MARKET
+    if market != "nse_index" or need != 1.8:
+        return rr < need
+    targets = rec.get("gate_targets") or rec["index_targets"]
+    # Use each scalar's decimal text before subtraction. No tick rounding or epsilon.
+    try:
+        spot, risk, t3 = (Fraction(str(x)) for x in (rec["spot"], rec["risk_points"], targets[2]))
+    except ValueError:  # Non-finite or unsupported scalar text: keep the old comparison.
+        return rr < need
+    if risk <= 0:
+        return rr < need
+    return abs(t3 - spot) < Fraction(str(need)) * risk
+
+
 def reward_risk_t3(name, rec):
     """(ratio, need) for the ticket gate _reward_hold() checks below - room to run (T3)
     over the stop distance, and the threshold this instrument's market actually
@@ -162,9 +178,8 @@ def reward_risk_t3(name, rec):
     different, unchanged gate; this is the one that actually moved, and until this it
     had nowhere to be seen except inside a LOW REWARD hold message.
 
-    `rr` is left unrounded - _reward_hold()'s own `rr < need` comparison needs the raw
-    value, the same one this returns, so rounding here could move a borderline case
-    across the boundary between the two callers."""
+    Keep the unrounded float for the signal card and messages. The Indian
+    1.8 gate compares the input decimals separately at the decision point."""
     need = config.min_reward_risk_t3(name)
     if not need:
         return None, None
@@ -1705,7 +1720,7 @@ class TicketBook:
         rr, need = reward_risk_t3(name, rec)
         if rr is None:
             return None
-        if rr < need:
+        if _below_t3_minimum(name, rec, rr, need):
             spot, risk = rec.get("spot"), rec.get("risk_points")
             t3 = (rec.get("index_targets") or [None, None, None])[2]
             return ("low_rr", "LOW REWARD",
