@@ -20,6 +20,7 @@ number the gate itself decides on, not a second copy of it. "yes add it."
 
 Fakes only - no Zerodha/Delta call and no socket.
 """
+import math
 import os
 import sys
 import tempfile
@@ -134,6 +135,26 @@ for k in ("NIFTY", "SENSEX"):
         check(f"{k} T3 {t3}: boundary hold={expected_hold}", (held is not None) == expected_hold, held)
     pub = feeds._public(rec(k, t3=118.0), k)
     check(f"{k} public gate matches shipped 1.8", pub["ticket_gate_need"] == 1.8 and pub["ticket_gate_ratio"] == 1.8, pub)
+
+print("5c. DECIMAL T3 BOUNDARIES AND ADJACENT FLOATS")
+for k in ("NIFTY", "BANKNIFTY", "SENSEX", "MIDCPNIFTY"):
+    for spot, risk, up, down in ((100., 1., 101.8, 98.2), (0.1, 0.01, 0.118, 0.082),
+                                 (25000., 50., 25090., 24910.), (1e9, 0.05, 1000000000.09, 999999999.91)):
+        for edge in (up, down):
+            away = math.inf if edge > spot else -math.inf
+            for target, low in ((math.nextafter(edge, spot), True), (edge, False),
+                                (math.nextafter(edge, away), False)):
+                held = book._reward_hold(k, rec(k, spot, risk, target))
+                check(f"{k} {spot=} {risk=} {target=}", (held[0] if held else None) == ("low_rr" if low else None))
+# Float subtraction can also hide a decimal shortfall.
+for spot, target in ((0.10000000000000002, 1.), (1., 0.10000000000000002)):
+    held = book._reward_hold("NIFTY", rec("NIFTY", spot, 0.5, target))
+    check(f"decimal shortfall {spot=} {target=}", held is not None and held[0] == "low_rr")
+for k in ("BTC", "GOLD"):
+    for target in (100.99, 101., 101.01, 99.01, 99., 98.99, 100.1, 99.9):
+        risk = 0.1 if target in (100.1, 99.9) else 1.
+        held = book._reward_hold(k, rec(k, 100., risk, target))
+        check(f"{k} unchanged {target=}", (held is not None) == (abs(target - 100.) / risk < 1.0))
 
 print("6. THE SIGNAL CARD: A VISIBLE 'TICKET GATE' TILE, NEXT TO 'REWARD : RISK', NOT INSTEAD OF IT")
 SRC = open("web_server.py").read()
